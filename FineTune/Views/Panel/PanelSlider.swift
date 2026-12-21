@@ -1,11 +1,11 @@
-// FineTune/Views/Panel/VolumeSlider.swift
+// FineTune/Views/Panel/PanelSlider.swift
 import SwiftUI
 
 /// Native slider, so macOS 26 draws its own glass knob.
 ///
 /// Holds the dragged value locally while the hand is on it. Hardware volume is written to the
 /// device and read back a moment later, and showing that late value would make the knob jitter.
-struct VolumeSlider: View {
+struct PanelSlider: View {
     let label: String
     let value: Double
     let isDimmed: Bool

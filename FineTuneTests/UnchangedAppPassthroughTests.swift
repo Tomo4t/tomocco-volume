@@ -15,7 +15,25 @@ private final class Taps {
 }
 
 @MainActor
-private func makeEngine(bundleID: String) -> (engine: AudioEngine, settings: SettingsManager, app: AudioApp, taps: Taps, device: AudioDevice) {
+private final class SharingProcessMonitor: AudioProcessMonitoring {
+    var activeApps: [AudioApp] = []
+    var onAppsChanged: (([AudioApp]) -> Void)?
+    var isScreenSoundCaptured = false { didSet { onScreenSoundCaptureChanged?() } }
+    var onScreenSoundCaptureChanged: (() -> Void)?
+    func start() {}
+    func stop() {}
+}
+
+private struct TestSetup {
+    let engine: AudioEngine
+    let settings: SettingsManager
+    let app: AudioApp
+    let taps: Taps
+    let processes: SharingProcessMonitor
+}
+
+@MainActor
+private func makeEngine(bundleID: String) -> TestSetup {
     let settings = SettingsManager(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
     let devices = MockAudioDeviceMonitor()
     let device = AudioDevice(id: AudioDeviceID(99), uid: "uid-test", name: "Test Output", icon: nil, supportsAutoEQ: false)
@@ -25,7 +43,7 @@ private func makeEngine(bundleID: String) -> (engine: AudioEngine, settings: Set
     volume.defaultDeviceUID = device.uid
 
     let app = AudioApp(id: 4242, processObjectIDs: [], name: "App", icon: NSImage(), bundleID: bundleID)
-    let processes = StubProcessMonitor()
+    let processes = SharingProcessMonitor()
     processes.activeApps = [app]
     let permission = AudioRecordingPermission()
     permission.status = .authorized
@@ -45,7 +63,7 @@ private func makeEngine(bundleID: String) -> (engine: AudioEngine, settings: Set
         },
         startMonitorsAutomatically: false
     )
-    return (engine, settings, app, taps, device)
+    return TestSetup(engine: engine, settings: settings, app: app, taps: taps, processes: processes)
 }
 
 @Suite("Unchanged apps stay on macOS audio")
@@ -71,15 +89,47 @@ struct UnchangedAppPassthroughTests {
         let it = makeEngine(bundleID: bundleID)
         it.engine.applyPersistedSettings()
         #expect(it.taps.made.isEmpty)
-        #expect(!it.engine.mayEchoInScreenShare(it.app))
     }
 
-    @Test("Only a call app that was turned down is flagged for echo")
-    func echoFlag() {
-        let music = makeEngine(bundleID: "com.spotify.client")
-        music.engine.applyPersistedSettings()
-        music.engine.setVolume(for: music.app, to: 0.25)
-        #expect(!music.engine.mayEchoInScreenShare(music.app))
+    @Test("A turned-down app is doubled only during a share, and not when muted")
+    func doubling() {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.setVolume(for: it.app, to: 0.25)
+        #expect(!it.engine.isDoubledInScreenShare(it.app))
+        it.processes.isScreenSoundCaptured = true
+        #expect(it.engine.isDoubledInScreenShare(it.app))
+        it.engine.setMute(for: it.app, to: true)
+        #expect(!it.engine.isDoubledInScreenShare(it.app))
+    }
+
+    @Test("Full volume while sharing: hands the app back during the share, takes it again after")
+    func stepsAsideWhileSharing() async throws {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.setVolume(for: it.app, to: 0.25)
+        it.engine.setFullVolumeWhileSharing(true)
+        #expect(it.taps.made.count == 1)
+
+        it.processes.isScreenSoundCaptured = true
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(it.taps.made.last?.events.last == .invalidate)
+        #expect(!it.engine.isDoubledInScreenShare(it.app))
+
+        it.processes.isScreenSoundCaptured = false
+        #expect(it.taps.made.count == 2)
+        #expect(abs((it.taps.made.last?.volume ?? 0) - 0.25) < 1e-6)
+    }
+
+    @Test("Without that setting, volumes stay as they are during a share")
+    func keepsVolumesByDefault() async throws {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.setVolume(for: it.app, to: 0.25)
+        it.processes.isScreenSoundCaptured = true
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(it.taps.made.count == 1)
+        #expect(it.taps.made.last?.events.contains(.invalidate) == false)
     }
 
     @Test("Loudness settings still reach ordinary apps, but not call apps")
@@ -112,10 +162,8 @@ struct UnchangedAppPassthroughTests {
         discord.engine.setVolume(for: discord.app, to: 0.25)
         let tap = try #require(discord.taps.made.last)
         #expect(abs(tap.volume - 0.25) < 1e-6)
-        #expect(discord.engine.mayEchoInScreenShare(discord.app) == CallApps.contains(bundleID))
 
         discord.engine.setVolume(for: discord.app, to: 1.0)
-        #expect(!discord.engine.mayEchoInScreenShare(discord.app))
         try await Task.sleep(for: .milliseconds(1200))
         #expect(tap.events.last == .invalidate)
     }

@@ -10,7 +10,7 @@ import SwiftUI
 ///     "Tomocco Volume" --demo plain --look dark
 @MainActor
 enum DemoMode {
-    enum Scene: String { case plain, note, many, empty, permission }
+    enum Scene: String { case plain, sharing, many, empty, permission }
 
     static let scene: Scene? = argument("--demo").map { Scene(rawValue: $0) ?? .plain }
     private static let isLight = argument("--look") == "light"
@@ -35,7 +35,7 @@ enum DemoMode {
         app.mediaKeyControlEnabled = false
         settings.updateAppSettings(app)
 
-        let monitor = DemoProcessMonitor(apps: scene == .empty ? [] : apps(for: scene))
+        let monitor = DemoProcessMonitor(apps: scene == .empty ? [] : apps(for: scene), isShared: scene == .sharing)
         let engine = AudioEngine(
             permission: permission,
             settingsManager: settings,
@@ -54,7 +54,7 @@ enum DemoMode {
         switch app.name {
         case "Music": 0.45
         case "Safari": 0.8
-        case "Discord": scene == .note ? 0.6 : 1
+        case "Discord": scene == .sharing ? 0.6 : 1
         case "Podcasts": 0.7
         default: 0.3
         }
@@ -89,7 +89,12 @@ enum DemoMode {
 private final class DemoProcessMonitor: AudioProcessMonitoring {
     private(set) var activeApps: [AudioApp]
     var onAppsChanged: (([AudioApp]) -> Void)?
-    init(apps: [AudioApp]) { activeApps = apps }
+    let isScreenSoundCaptured: Bool
+    var onScreenSoundCaptureChanged: (() -> Void)?
+    init(apps: [AudioApp], isShared: Bool) {
+        activeApps = apps
+        isScreenSoundCaptured = isShared
+    }
     func start() {}
     func stop() {}
 }

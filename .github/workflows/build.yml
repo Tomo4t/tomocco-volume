@@ -43,7 +43,7 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
-          for shot in "plain dark" "note dark" "plain light" "many dark" "empty dark" "permission light"; do
+          for shot in "plain dark" "sharing dark" "sharing light" "plain light" "many dark" "empty dark" "permission light"; do
             set -- $shot
             "$APP" --demo "$1" --look "$2" > "out/$1-$2.log" 2>&1 &
             PID=$!

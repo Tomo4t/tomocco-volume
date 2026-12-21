@@ -124,14 +124,27 @@ private struct AppsTile: View {
             } else {
                 rows(apps)
             }
+            if isAllowed && showsSharing(apps) {
+                SharingSwitch(audioEngine: audioEngine)
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassTile()
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showsSharing(apps))
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: apps.map(\.id))
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: isAllowed)
+    }
+
+    /// Only worth showing during a screen share, and only if it makes a difference right now.
+    private func showsSharing(_ apps: [DisplayableApp]) -> Bool {
+        audioEngine.isSteppingAside || apps.contains { item in
+            guard case .active(let app) = item else { return false }
+            return audioEngine.isDoubledInScreenShare(app)
+        }
     }
 
     private func rows(_ apps: [DisplayableApp]) -> some View {
@@ -157,11 +170,12 @@ private struct ActiveAppRow: View {
 
     var body: some View {
         let isMuted = audioEngine.getMute(for: app)
+        let isEchoing = CallApps.contains(app.bundleID) && audioEngine.isDoubledInScreenShare(app)
         MixerRow(
             title: app.name,
             volume: VolumeMapping.gainToSlider(audioEngine.getVolume(for: app)),
             isMuted: isMuted,
-            note: audioEngine.mayEchoInScreenShare(app) ? "Set to 100% before sharing your screen, or the call may echo" : nil,
+            note: isEchoing ? "Your friends can hear themselves. Set this to 100% to stop it." : nil,
             onVolumeChange: { fraction in
                 if isMuted && fraction > 0.001 { audioEngine.setMute(for: app, to: false) }
                 audioEngine.setVolume(for: app, to: VolumeMapping.sliderToGain(fraction))
@@ -170,6 +184,35 @@ private struct ActiveAppRow: View {
             icon: { AppIcon(image: app.icon, isMuted: isMuted) }
         )
         .contextMenu { AppMenu(app: app, audioEngine: audioEngine) }
+    }
+}
+
+/// Shown at the bottom of the list while the screen is shared and some app is turned down.
+/// macOS sends the original sound along with our copy, so it is one or the other: the person
+/// keeps their volumes, or their friends hear everything once.
+private struct SharingSwitch: View {
+    let audioEngine: AudioEngine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Divider().padding(.bottom, 6)
+            Toggle(isOn: Binding(
+                get: { audioEngine.settingsManager.appSettings.fullVolumeWhileSharing },
+                set: { audioEngine.setFullVolumeWhileSharing($0) }
+            )) {
+                Text("Full volume while sharing")
+                    .font(.system(size: 13))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            Text(audioEngine.isSteppingAside
+                ? "Your friends hear every app once. Your own volumes come back when you stop sharing."
+                : "Your friends hear turned-down apps twice. Turn this on to fix it. Apps get louder for you.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

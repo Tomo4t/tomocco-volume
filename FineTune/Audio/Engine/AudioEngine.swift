@@ -359,6 +359,10 @@ final class AudioEngine {
             self?.scheduleStaleCleanup()
         }
 
+        processMonitor.onScreenSoundCaptureChanged = { [weak self] in
+            self?.updateAllTaps()
+        }
+
         // Priority order closures — only for concrete AudioDeviceMonitor
         if let realMonitor = deviceMonitor as? AudioDeviceMonitor {
             realMonitor.outputPriorityOrder = { [weak self] in
@@ -663,6 +667,8 @@ final class AudioEngine {
     /// nobody changed stays on normal macOS audio. The exceptions are features that work on
     /// everything that plays; those never apply to call apps (see `CallApps`).
     private func needsTap(for app: AudioApp) -> Bool {
+        // A muted app keeps its tap even now: its copy is silent, so nothing is doubled.
+        if isSteppingAside { return volumeState.getMute(for: app.id) }
         if isChanged(app) { return true }
         if CallApps.contains(app.bundleID) { return false }
 
@@ -677,10 +683,25 @@ final class AudioEngine {
         return device.supportsAutoEQ && settingsManager.getAutoEQSelection(for: uid)?.isEnabled == true
     }
 
-    /// True while a call app is being rerouted, which is when people on the call can hear
-    /// themselves in a screen share. The panel shows a note for it.
-    func mayEchoInScreenShare(_ app: AudioApp) -> Bool {
-        CallApps.contains(app.bundleID) && isChanged(app)
+    /// True while the screen is being shared together with the Mac's sound.
+    var isScreenSoundCaptured: Bool { processMonitor.isScreenSoundCaptured }
+
+    /// During such a share, everything plays at full volume if the person asked for that.
+    var isSteppingAside: Bool {
+        isScreenSoundCaptured && settingsManager.appSettings.fullVolumeWhileSharing
+    }
+
+    func setFullVolumeWhileSharing(_ enabled: Bool) {
+        var appSettings = settingsManager.appSettings
+        appSettings.fullVolumeWhileSharing = enabled
+        settingsManager.updateAppSettings(appSettings)
+        updateAllTaps()
+    }
+
+    /// Whether people watching the current screen share get this app twice: its own sound at full
+    /// volume plus our quieter copy. For a call app, the second one is their own voices.
+    func isDoubledInScreenShare(_ app: AudioApp) -> Bool {
+        isScreenSoundCaptured && !isSteppingAside && isChanged(app) && !volumeState.getMute(for: app.id)
     }
 
     /// Starts or stops rerouting an app after something it depends on changed.

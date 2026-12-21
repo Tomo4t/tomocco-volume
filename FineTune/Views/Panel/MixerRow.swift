@@ -34,7 +34,7 @@ struct MixerRow<Icon: View>: View {
                 }
                 .font(.system(size: 13))
 
-                VolumeSlider(label: "\(title) volume", value: volume, isDimmed: isMuted, onChange: onVolumeChange)
+                PanelSlider(label: "\(title) volume", value: volume, isDimmed: isMuted, onChange: onVolumeChange)
 
                 if let note {
                     Text(note)

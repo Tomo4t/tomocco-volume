@@ -15,6 +15,13 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
     private(set) var activeApps: [AudioApp] = []
     var onAppsChanged: (([AudioApp]) -> Void)?
 
+    private(set) var isScreenSoundCaptured = false
+    var onScreenSoundCaptureChanged: (() -> Void)?
+
+    /// The system service that records the screen for call apps. It only shows up as reading
+    /// audio while a share or recording that includes the Mac's sound is running.
+    private static let screenCaptureService = "com.apple.replayd"
+
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FineTune", category: "AudioProcessMonitor")
 
     /// Bundle ID prefixes for system daemons that should be filtered from the apps list
@@ -43,6 +50,7 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         "com.apple.corespeech",
         "com.apple.CoreSpeech",
         "com.apple.VoiceControl",
+        "com.apple.replayd",
         "com.apple.voicecontrol",
     ]
 
@@ -211,6 +219,10 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             )
             let myPID = ProcessInfo.processInfo.processIdentifier
 
+            let isCaptured = processIDs.contains {
+                $0.readProcessBundleID() == Self.screenCaptureService && $0.readProcessIsRunning()
+            }
+
             var appsByPID: [pid_t: AudioApp] = [:]
 
             for objectID in processIDs {
@@ -277,6 +289,12 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
             activeApps = sorted
             if oldSet != newSet {
                 onAppsChanged?(activeApps)
+            }
+
+            if isCaptured != isScreenSoundCaptured {
+                isScreenSoundCaptured = isCaptured
+                logger.info("Screen share with sound \(isCaptured ? "started" : "ended")")
+                onScreenSoundCaptureChanged?()
             }
 
         } catch {
