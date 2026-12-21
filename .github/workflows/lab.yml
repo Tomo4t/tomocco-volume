@@ -1,9 +1,11 @@
 name: Lab
 on: { push: { branches: [lab] } }
 permissions: { contents: write }
+concurrency: { group: lab, cancel-in-progress: true }
 jobs:
   lab:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +51,6 @@ jobs:
           ./lab "after"
       - if: always()
         run: |
-          mkdir pub && cp log.txt pub/ && cd pub && git init -q -b lab-output && git add -A
+          mkdir pub && cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm lab
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output-${{ matrix.os }}
