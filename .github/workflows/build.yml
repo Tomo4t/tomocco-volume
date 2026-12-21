@@ -14,8 +14,13 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 40
+    # Several pools, because GitHub's Mac queue is often full. Any one that finishes is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -68,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: out
+          name: out-${{ matrix.os }}
           path: out
           retention-days: 7
 
@@ -76,11 +81,11 @@ jobs:
         if: always()
         run: |
           rm -rf pub && mkdir pub
-          cp out/*.png out/*.txt out/*.mov pub/ 2>/dev/null || true
+          cp out/*.png out/*.txt out/*.mov out/*.zip pub/ 2>/dev/null || true
           grep -nE "error:|warning: .*FineTune/Views/Panel|✘|failed|Test run" out/test.log | head -150 > pub/test-summary.txt || true
           grep -nE "error:|BUILD" out/release.log | head -80 > pub/release-summary.txt || true
           tail -60 out/test.log > pub/test-tail.txt || true
           cp out/plain-dark.log pub/plain-dark.log.txt 2>/dev/null || true
-          cd pub && git init -q -b ci-output && git add -A
+          cd pub && git init -q -b ci-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output-${{ matrix.os }}
