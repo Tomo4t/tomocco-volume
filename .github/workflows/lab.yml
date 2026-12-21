@@ -1,0 +1,54 @@
+name: Lab
+on: { push: { branches: [lab] } }
+permissions: { contents: write }
+jobs:
+  lab:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          exec > >(tee log.txt) 2>&1
+          set -x
+          sw_vers; csrutil status
+          brew install --quiet blackhole-2ch switchaudio-osx || true
+          sudo killall coreaudiod || true; sleep 3
+          SwitchAudioSource -a; SwitchAudioSource -t output -s "BlackHole 2ch" || true
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo python3 - "$db" <<'PY'
+          import sqlite3,sys
+          c=sqlite3.connect(sys.argv[1])
+          rows=c.execute("select * from access where service='kTCCServiceScreenCapture'").fetchall()
+          print(sys.argv[1],[(r[1],r[3]) for r in rows])
+          for r in rows:
+              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone'):
+                  try: c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),(s,)+tuple(r[1:]))
+                  except Exception as e: print(e)
+          c.commit()
+          PY
+          done
+          sudo killall tccd || true; sleep 1
+          swiftc -swift-version 5 -parse-as-library lab.swift -o lab 2>/dev/null || swiftc -swift-version 5 lab.swift -o lab
+          mkdir -p Lab.app/Contents/MacOS && cp lab Lab.app/Contents/MacOS/lab
+          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.mixer</string><key>CFBundleExecutable</key><string>lab</string><key>LSUIElement</key><true/><key>NSAudioCaptureUsageDescription</key><string>x</string></dict></plist>' > Lab.app/Contents/Info.plist
+          codesign -f -s - Lab.app
+          ./lab idle
+          ./lab tone 1000 & TONE=$!; sleep 2
+          ./lab "tone playing"
+          ./lab record "1 no mixer"
+          ./lab mixer $TONE & MIX=$!; sleep 3
+          ./lab "mixer running"
+          ./lab record "2 mixer is a plain process"
+          ./lab record "3 same, sharer excludes Finder" com.apple.finder
+          ./lab globaltap "4 global tap"
+          kill $MIX; sleep 1
+          ./Lab.app/Contents/MacOS/lab mixer $TONE app & MIX=$!; sleep 3
+          ./lab record "5 mixer is a menu bar app"
+          ./lab record "6 sharer excludes the menu bar app" com.lab.mixer
+          kill $MIX $TONE; sleep 1
+          ./lab "after"
+      - if: always()
+        run: |
+          mkdir pub && cp log.txt pub/ && cd pub && git init -q -b lab-output && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm lab
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output
