@@ -56,12 +56,12 @@ final class PanelController: NSObject, MenuBarPopupControlling {
         // mouse-up action. Swallowing the event also keeps the button from un-highlighting.
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self else { return event }
-            return MainActor.assumeIsolated { self.handleMouseDown(event) } ? nil : event
+            return self.handleMouseDown(event) ? nil : event
         }
     }
 
     func toggle() {
-        model.isOpen ? close() : open()
+        if model.isOpen { close() } else { open() }
     }
 
     // MARK: - Mouse
@@ -116,7 +116,7 @@ final class PanelController: NSObject, MenuBarPopupControlling {
         // Global monitors only report clicks in other apps, so anything they see is "outside".
         if outsideMonitor == nil {
             outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+                self?.close()
             }
         }
 

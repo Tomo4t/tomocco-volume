@@ -93,6 +93,6 @@ struct SpeakerIcon: View {
             .foregroundStyle(isMuted ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
             .contentTransition(.symbolEffect(.replace))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Circle().fill(isMuted ? AnyShapeStyle(.primary.opacity(0.12)) : AnyShapeStyle(.white)))
+            .background(Circle().fill(isMuted ? Color.primary.opacity(0.12) : Color.white))
     }
 }
