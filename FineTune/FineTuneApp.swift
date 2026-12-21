@@ -1,7 +1,6 @@
 // FineTune/FineTuneApp.swift
 import SwiftUI
 import UserNotifications
-import FluidMenuBarExtra
 import AppKit
 import os
 
@@ -47,57 +46,14 @@ struct FineTuneApp: App {
     @State private var mediaKeyMonitor: MediaKeyMonitor
     @State private var feedbackPlayer: VolumeFeedbackPlayer
     @State private var iconCoordinator: MenuBarIconCoordinator
-    @State private var menuBarPopupController: MenuBarPopupController
+    @State private var panelController: PanelController
     @State private var shortcutsRegistry: ShortcutsRegistry
     @State private var resolver: TargetAppResolver
-    @StateObject private var updateManager = UpdateManager()
-    @State private var showMenuBarExtra = true
-
-    /// Snapshot icon computed at launch from the user's chosen style and the current
-    /// default-device volume/mute. The coordinator keeps it in sync afterwards.
-    private let launchIconImage: NSImage
 
     var body: some Scene {
-        // Declared before FluidMenuBarExtra so this Settings scene wins over
-        // FluidMenuBarExtra's `Settings {}` placeholder. Both ⌘, and the
-        // gear button route here via openSettings().
-        Settings {
-            SettingsRootView(
-                settings: audioEngine.settingsManager,
-                audioEngine: audioEngine,
-                deviceVolumeMonitor: audioEngine.deviceVolumeMonitor as! DeviceVolumeMonitor,
-                accessibility: accessibility,
-                mediaKeyStatus: mediaKeyStatus,
-                mediaKeyMonitor: mediaKeyMonitor,
-                shortcutsRegistry: shortcutsRegistry,
-                updateManager: updateManager
-            )
-        }
-        FluidMenuBarExtra("FineTune", image: launchIconImage, isInserted: $showMenuBarExtra) {
-            menuBarContent
-        }
-    }
-
-    @ViewBuilder
-    private var menuBarContent: some View {
-        // `deviceVolumeMonitor` is declared as `any DeviceVolumeProviding` on
-        // AudioEngine so tests can inject mocks; in production it's always the
-        // concrete `DeviceVolumeMonitor` that this view consumes directly.
-        MenuBarPopupView(
-            audioEngine: audioEngine,
-            deviceVolumeMonitor: audioEngine.deviceVolumeMonitor as! DeviceVolumeMonitor,
-            updateManager: updateManager,
-            permission: audioEngine.permission,
-            accessibility: accessibility,
-            mediaKeyStatus: mediaKeyStatus,
-            popupVisibility: popupVisibility,
-            hudController: hudController,
-            mediaKeyMonitor: mediaKeyMonitor
-        )
-        .task {
-            // Idempotent: subsequent task runs (popup re-open) are no-ops inside start().
-            shortcutsRegistry.start()
-        }
+        // The panel and the settings window are plain AppKit windows owned by `PanelController`.
+        // SwiftUI still insists on at least one scene.
+        Settings { EmptyView() }
     }
 
     init() {
@@ -109,7 +65,12 @@ struct FineTuneApp: App {
         let settings = SettingsManager()
         let profileManager = AutoEQProfileManager()
         let permission = AudioRecordingPermission()
+        #if DEBUG
+        let engine = DemoMode.makeEngine(permission: permission, settings: settings, autoEQ: profileManager)
+            ?? AudioEngine(permission: permission, settingsManager: settings, autoEQProfileManager: profileManager)
+        #else
         let engine = AudioEngine(permission: permission, settingsManager: settings, autoEQProfileManager: profileManager)
+        #endif
         _audioEngine = State(initialValue: engine)
 
         // Media keys / HUD services — instantiated at app scope so the tap
@@ -167,8 +128,6 @@ struct FineTuneApp: App {
             settings: settings
         )
         monitor.iconCoordinator = coordinator
-        // Defer start() so NSApplication.shared is fully bootstrapped before we walk NSApp.windows.
-        DispatchQueue.main.async { [coordinator] in coordinator.start() }
         _iconCoordinator = State(initialValue: coordinator)
 
         // Render the scene's first frame with the user's chosen style instead of a generic
@@ -188,39 +147,61 @@ struct FineTuneApp: App {
         )
         // The fallback must go through the shared canvas too, or the status
         // item launches at natural symbol width and jumps on the first apply().
-        launchIconImage = launchState.image.nsImage()
+        let launchIcon = launchState.image.nsImage()
             ?? MenuBarIconImage.systemSymbol("speaker.wave.2").nsImage()!
 
         // Start Accessibility polling immediately so `isTrustedCached` is live
         // before the user first opens Settings. The trust-flip callback wires
         // the monitor to reconcile its tap state whenever trust changes — this
         // is the single source of truth for retroactive start/stop (a `.onChange`
-        // inside MenuBarPopupView would miss flips when the popup is closed).
+        // inside the panel would miss flips when the popup is closed).
         accessibilityService.onTrustChanged = { [weak monitor] _ in
             monitor?.reconcile()
         }
         accessibilityService.start()
         monitor.reconcile()
 
+        let panelController = PanelController(audioEngine: engine, popupVisibility: popupService, launchIcon: launchIcon)
+
         // Global hotkeys (KeyboardShortcuts SPM, Carbon-backed; no Accessibility
-        // permission required for the hotkey itself). Registry start() is deferred
-        // to a SwiftUI `.task` on the popup content so the FluidMenuBarExtra
-        // status item has been materialized before any hotkey can fire.
-        let popupController = MenuBarPopupController()
+        // permission required for the hotkey itself).
         let resolver = TargetAppResolver(
             ownBundleID: Bundle.main.bundleIdentifier ?? "com.finetuneapp.FineTune"
         )
         resolver.start()
         let registry = ShortcutsRegistry(
             settings: settings,
-            popupController: popupController,
+            popupController: panelController,
             resolver: resolver,
             audioEngine: engine,
             hud: hud
         )
-        _menuBarPopupController = State(initialValue: popupController)
+        panelController.makeSettingsView = {
+            AnyView(SettingsRootView(
+                settings: settings,
+                audioEngine: engine,
+                deviceVolumeMonitor: engine.deviceVolumeMonitor as! DeviceVolumeMonitor,
+                accessibility: accessibilityService,
+                mediaKeyStatus: statusService,
+                mediaKeyMonitor: monitor,
+                shortcutsRegistry: registry
+            ))
+        }
+        _panelController = State(initialValue: panelController)
         _shortcutsRegistry = State(initialValue: registry)
         _resolver = State(initialValue: resolver)
+
+        // Deferred until NSApplication is up: the icon has to exist before the coordinator looks
+        // for its button and before a hotkey can ask for the panel.
+        DispatchQueue.main.async { [coordinator] in
+            panelController.start()
+            panelController.offerToQuitOriginal()
+            coordinator.start()
+            registry.start()
+            #if DEBUG
+            DemoMode.openPanelIfRequested(panelController)
+            #endif
+        }
 
         // Pass engine to AppDelegate
         _appDelegate.wrappedValue.audioEngine = engine
@@ -232,16 +213,7 @@ struct FineTuneApp: App {
         // DeviceVolumeMonitor is now created and started inside AudioEngine
         // This ensures proper initialization order: deviceMonitor.start() -> deviceVolumeMonitor.start()
 
-        // Set delegate before requesting authorization so willPresent is called
         UNUserNotificationCenter.current().delegate = _appDelegate.wrappedValue
-
-        // Request notification authorization (for device disconnect alerts)
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, error in
-            if let error {
-                logger.error("Notification authorization error: \(error.localizedDescription)")
-            }
-            // If not granted, notifications will silently not appear - acceptable behavior
-        }
 
         // Flush debounced settings + tear down the CGEventTap before dealloc.
         NotificationCenter.default.addObserver(

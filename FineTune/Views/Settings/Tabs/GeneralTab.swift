@@ -38,7 +38,7 @@ struct GeneralTab: View {
         SettingsSection("General") {
             SettingsRow(
                 "Launch at Login",
-                description: "Start FineTune when you log in"
+                description: "Start Tomocco Volume when you log in"
             ) {
                 Toggle("", isOn: $settings.appSettings.launchAtLogin)
                     .toggleStyle(.switch)
@@ -71,16 +71,9 @@ struct GeneralTab: View {
         SettingsSection("Menu Bar") {
             SettingsRow(
                 "Icon Style",
-                description: "How FineTune appears in your menu bar"
+                description: "How Tomocco Volume appears in your menu bar"
             ) {
                 IconStyleSegmentedControl(selection: $settings.appSettings.menuBarIconStyle)
-            }
-            SettingsRowDivider()
-            SettingsRow(
-                "Popup Size",
-                description: "Smaller fits more on screen; larger leaves more breathing room."
-            ) {
-                PopupSizeTilePicker(selection: $settings.appSettings.popupSize)
             }
         }
     }

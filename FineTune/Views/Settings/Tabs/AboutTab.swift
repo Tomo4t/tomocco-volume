@@ -28,7 +28,7 @@ struct AboutTab: View {
                     .interpolation(.high)
                     .frame(width: 96, height: 96)
 
-                Text("FineTune")
+                Text("Tomocco Volume")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(DesignTokens.Colors.textPrimary)
 
@@ -41,7 +41,7 @@ struct AboutTab: View {
 
             HStack(spacing: 8) {
                 AboutLinkChip(
-                    label: "Donate",
+                    label: "Donate to FineTune",
                     icon: "heart.fill",
                     hoverIcon: "heart.fill",
                     hoverColor: .pink,
@@ -49,7 +49,7 @@ struct AboutTab: View {
                     isPrimary: true
                 )
                 AboutLinkChip(
-                    label: "Star on GitHub",
+                    label: "Star FineTune on GitHub",
                     icon: "star",
                     hoverIcon: "star.fill",
                     hoverColor: .yellow,
@@ -74,7 +74,7 @@ struct AboutTab: View {
             .buttonStyle(.plain)
 
             Text("·")
-            Text("© \(yearText) Ronit Singh")
+            Text("Built on FineTune, © \(yearText) Ronit Singh")
         }
         .font(.system(size: 10))
         .foregroundStyle(.tertiary)

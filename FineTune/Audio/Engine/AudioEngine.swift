@@ -46,6 +46,8 @@ final class AudioEngine {
     /// (< 1s apart) from deliberate user changes (> 1s after last override).
     private var lastAutoSwitchOverrideTime: Date?
     private var pendingCleanup: [pid_t: Task<Void, Never>] = [:]  // Grace period for stale tap cleanup
+    @ObservationIgnored
+    private var callAppReleaseTasks: [pid_t: Task<Void, Never>] = [:]  // Delayed hand-back of call apps to macOS
     private var staleCleanupTask: Task<Void, Never>?  // Debounced cleanup scheduling
     private var healthMonitorTask: Task<Void, Never>?  // Periodic tap health monitor
     private var tapRecoveryCooldownUntil: [pid_t: Date] = [:]  // Prevents tap recreation thrashing
@@ -632,12 +634,57 @@ final class AudioEngine {
 
         // 6. Re-apply from clean settings (re-establishes routing to system default)
         applyPersistedSettings()
+        for app in apps { updateCallAppTap(for: app) }
 
         logger.info("Settings reset: engine state synchronized")
     }
 
+    // MARK: - Call Apps
+
+    /// Whether this app has to go through a tap. Always true for ordinary apps. Call apps only
+    /// need one once something about them differs from normal macOS audio (see `CallApps`).
+    private func needsTap(for app: AudioApp) -> Bool {
+        guard CallApps.contains(app.bundleID) else { return true }
+        let identifier = app.persistenceIdentifier
+        if volumeState.getVolume(for: app.id) < 0.999 { return true }
+        if volumeState.getMute(for: app.id) { return true }
+        if volumeState.getBoost(for: app.id).isBoosted { return true }
+        if volumeState.getDeviceSelectionMode(for: app.id) == .multi { return true }
+        if !settingsManager.isFollowingDefault(for: identifier) { return true }
+        let eq = settingsManager.getEQSettings(for: identifier)
+        return eq.isEnabled && eq.bandGains.contains { $0 != 0 }
+    }
+
+    /// True while a call app is being rerouted, which is when people on the call can hear
+    /// themselves in a screen share. The panel shows a note for it.
+    func mayEchoInScreenShare(_ app: AudioApp) -> Bool {
+        CallApps.contains(app.bundleID) && needsTap(for: app)
+    }
+
+    /// Starts or stops rerouting a call app after one of its settings changed.
+    /// Handing it back is delayed so a drag that brushes past 100% does not click.
+    private func updateCallAppTap(for app: AudioApp) {
+        guard CallApps.contains(app.bundleID) else { return }
+        callAppReleaseTasks.removeValue(forKey: app.id)?.cancel()
+
+        if needsTap(for: app) {
+            guard let deviceUID = appDeviceRouting[app.id] ?? deviceVolumeMonitor.defaultDeviceUID else { return }
+            ensureTapExists(for: app, deviceUID: deviceUID)
+        } else if taps[app.id] != nil {
+            callAppReleaseTasks[app.id] = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled, let self else { return }
+                self.callAppReleaseTasks.removeValue(forKey: app.id)
+                guard !self.needsTap(for: app), let tap = self.taps.removeValue(forKey: app.id) else { return }
+                tap.invalidate()
+                self.logger.debug("Handed \(app.name) back to macOS audio")
+            }
+        }
+    }
+
     func setVolume(for app: AudioApp, to volume: Float) {
         volumeState.setVolume(for: app.id, to: volume, identifier: app.persistenceIdentifier)
+        defer { updateCallAppTap(for: app) }
         if let deviceUID = appDeviceRouting[app.id] {
             ensureTapExists(for: app, deviceUID: deviceUID)
         }
@@ -660,6 +707,7 @@ final class AudioEngine {
 
     func setBoost(for app: AudioApp, to boost: BoostLevel) {
         volumeState.setBoost(for: app.id, to: boost, identifier: app.persistenceIdentifier)
+        updateCallAppTap(for: app)
         if let tap = taps[app.id] {
             tap.volume = effectiveVolume(for: app.id, deviceUIDs: tap.currentDeviceUIDs)
         }
@@ -737,6 +785,7 @@ final class AudioEngine {
 
     func setMute(for app: AudioApp, to muted: Bool) {
         volumeState.setMute(for: app.id, to: muted, identifier: app.persistenceIdentifier)
+        updateCallAppTap(for: app)
         taps[app.id]?.isMuted = muted
     }
 
@@ -746,6 +795,13 @@ final class AudioEngine {
 
     /// Update EQ settings for an app
     func setEQSettings(_ settings: EQSettings, for app: AudioApp) {
+        if CallApps.contains(app.bundleID) {
+            // May have no tap yet: save first so the new tap starts with these settings.
+            settingsManager.setEQSettings(settings, for: app.persistenceIdentifier)
+            updateCallAppTap(for: app)
+            taps[app.id]?.updateEQSettings(settings)
+            return
+        }
         guard let tap = taps[app.id] else { return }
         tap.updateEQSettings(settings)
         settingsManager.setEQSettings(settings, for: app.persistenceIdentifier)
@@ -898,6 +954,7 @@ final class AudioEngine {
     ///   - app: The app to route
     ///   - deviceUID: The device UID to route to, or nil to follow system default
     func setDevice(for app: AudioApp, deviceUID: String?) {
+        defer { updateCallAppTap(for: app) }
         if let deviceUID = deviceUID {
             // Explicit device selection - stop following default
             followsDefault.remove(app.id)
@@ -1189,6 +1246,12 @@ final class AudioEngine {
                 continue
             }
 
+            // Call apps stay on normal macOS audio until something about them is changed.
+            guard needsTap(for: app) else {
+                appliedPIDs.insert(app.id)
+                continue
+            }
+
             // Always create tap for audio apps (always-on strategy)
             ensureTapExists(for: app, deviceUID: deviceUID)
 
@@ -1214,6 +1277,7 @@ final class AudioEngine {
     private func ensureTapExists(for app: AudioApp, deviceUID: String) {
         guard taps[app.id] == nil else { return }
         guard permission.status == .authorized else { return }
+        guard needsTap(for: app) else { return }
 
         let preferredTapSourceUID = preferredTapSourceDeviceUID(forOutputUIDs: [deviceUID], isFollowsDefault: followsDefault.contains(app.id))
         do {

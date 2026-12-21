@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+    branches: [main, tomocco]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Build and test
+        run: |
+          mkdir -p out
+          set -o pipefail
+          xcodebuild test -project FineTune.xcodeproj -scheme FineTune -configuration Debug \
+            -destination 'platform=macOS' -skip-testing:FineTuneUITests -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- 2>&1 | tee out/test.log | tail -40
+
+      - name: Look at the panel
+        if: always()
+        continue-on-error: true
+        run: |
+          brew install --quiet blackhole-2ch || true
+          sudo killall coreaudiod || true
+          sleep 3
+          APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
+          for shot in "plain dark" "note dark" "plain light" "many dark" "empty dark" "permission light"; do
+            set -- $shot
+            "$APP" --demo "$1" --look "$2" > "out/$1-$2.log" 2>&1 &
+            PID=$!
+            sleep 5
+            screencapture -x "out/$1-$2.png" || true
+            kill $PID || true
+            sleep 1
+          done
+          "$APP" --demo plain --look dark > /dev/null 2>&1 &
+          PID=$!
+          screencapture -x -v -V 5 out/open.mov || true
+          kill $PID || true
+          sw_vers > out/system.txt; system_profiler SPAudioDataType >> out/system.txt
+
+      - name: Build the app
+        if: always()
+        run: |
+          set -o pipefail
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = ${{ github.run_number }}/g" FineTune.xcodeproj/project.pbxproj
+          xcodebuild build -project FineTune.xcodeproj -scheme FineTune -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee out/release.log | tail -20
+          APP="build/Build/Products/Release/Tomocco Volume.app"
+          codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | tee out/codesign.txt
+          lipo -info "$APP/Contents/MacOS/Tomocco Volume" | tee -a out/codesign.txt
+          ditto -c -k --keepParent "$APP" "out/Tomocco-Volume.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: out
+          retention-days: 7
+
+      - name: Publish results for review
+        if: always()
+        run: |
+          rm -rf pub && mkdir pub
+          cp out/*.png out/*.txt out/*.mov pub/ 2>/dev/null || true
+          grep -nE "error:|warning: .*FineTune/Views/Panel|✘|failed|Test run" out/test.log | head -150 > pub/test-summary.txt || true
+          grep -nE "error:|BUILD" out/release.log | head -80 > pub/release-summary.txt || true
+          tail -60 out/test.log > pub/test-tail.txt || true
+          cp out/plain-dark.log pub/plain-dark.log.txt 2>/dev/null || true
+          cd pub && git init -q -b ci-output && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output

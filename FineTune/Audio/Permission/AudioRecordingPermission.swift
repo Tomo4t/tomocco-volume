@@ -28,6 +28,12 @@ final class AudioRecordingPermission {
 
     /// Check current TCC status without prompting.
     func refreshStatus() {
+        #if DEBUG
+        if DemoMode.scene != nil {
+            status = DemoMode.scene == .permission ? .unknown : .authorized
+            return
+        }
+        #endif
         #if ENABLE_TCC_SPI
         let result = Self.preflight()
         switch result {
@@ -47,6 +53,9 @@ final class AudioRecordingPermission {
     /// Trigger the system permission dialog. Only shows once per app per TCC service.
     /// Subsequent calls are no-ops at the OS level.
     func request() {
+        #if DEBUG
+        if DemoMode.scene != nil { return }
+        #endif
         #if ENABLE_TCC_SPI
         guard status != .authorized else { return }
         Self.requestAccess { [weak self] granted in

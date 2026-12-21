@@ -19,8 +19,8 @@ final class UpdateManager: NSObject, ObservableObject {
         )
         super.init()
 
-        // Start updater to enable manual checks, but don't trigger auto-check UI
-        try? updaterController.updater.start()
+        // Never started: the only feed that exists belongs to the original FineTune, and
+        // updating from it would replace this app with that one.
 
         // Observe when updates can be checked
         updaterController.updater.publisher(for: \.canCheckForUpdates)
