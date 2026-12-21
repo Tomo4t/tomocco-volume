@@ -1,7 +1,7 @@
-// FineTuneTests/CallAppPassthroughTests.swift
+// FineTuneTests/UnchangedAppPassthroughTests.swift
 //
-// Call apps must stay on normal macOS audio until the person changes something about them.
-// Otherwise people on the call hear themselves in a screen share.
+// An app must stay on normal macOS audio until the person changes something about it. A rerouted
+// app reaches a screen share twice, and a rerouted call app lets people hear themselves.
 
 import Testing
 import Foundation
@@ -48,9 +48,9 @@ private func makeEngine(bundleID: String) -> (engine: AudioEngine, settings: Set
     return (engine, settings, app, taps, device)
 }
 
-@Suite("Call apps stay on macOS audio")
+@Suite("Unchanged apps stay on macOS audio")
 @MainActor
-struct CallAppPassthroughTests {
+struct UnchangedAppPassthroughTests {
 
     @Test("Recognises Discord builds and other call apps", arguments: [
         "com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary",
@@ -66,27 +66,53 @@ struct CallAppPassthroughTests {
         #expect(!CallApps.contains(nil))
     }
 
-    @Test("Discord at 100% is not rerouted, an ordinary app is")
-    func untouchedDiscordHasNoTap() {
-        let discord = makeEngine(bundleID: "com.hnc.Discord")
-        discord.engine.applyPersistedSettings()
-        #expect(discord.taps.made.isEmpty)
-        #expect(!discord.engine.mayEchoInScreenShare(discord.app))
-
-        let music = makeEngine(bundleID: "com.spotify.client")
-        music.engine.applyPersistedSettings()
-        #expect(music.taps.made.count == 1)
+    @Test("An app at 100% is not rerouted", arguments: ["com.hnc.Discord", "com.spotify.client"])
+    func untouchedAppHasNoTap(bundleID: String) {
+        let it = makeEngine(bundleID: bundleID)
+        it.engine.applyPersistedSettings()
+        #expect(it.taps.made.isEmpty)
+        #expect(!it.engine.mayEchoInScreenShare(it.app))
     }
 
-    @Test("Turning Discord down reroutes it, back to 100% hands it back")
-    func volumeRoundTrip() async throws {
-        let discord = makeEngine(bundleID: "com.hnc.Discord")
+    @Test("Only a call app that was turned down is flagged for echo")
+    func echoFlag() {
+        let music = makeEngine(bundleID: "com.spotify.client")
+        music.engine.applyPersistedSettings()
+        music.engine.setVolume(for: music.app, to: 0.25)
+        #expect(!music.engine.mayEchoInScreenShare(music.app))
+    }
+
+    @Test("Loudness settings still reach ordinary apps, but not call apps")
+    func loudnessReachesOrdinaryApps() {
+        for (bundleID, expected) in [("com.spotify.client", 1), ("com.hnc.Discord", 0)] {
+            let it = makeEngine(bundleID: bundleID)
+            it.engine.applyPersistedSettings()
+            var s = it.settings.appSettings
+            s.loudnessEqualizationEnabled = true
+            it.settings.updateAppSettings(s)
+            it.engine.setLoudnessEqualizationEnabled(true)
+            #expect(it.taps.made.count == expected)
+        }
+    }
+
+    @Test("An ignored app is never rerouted")
+    func ignoredAppStaysAlone() {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.ignoreApp(it.app)
+        it.engine.setLoudnessCompensationEnabled(true)
+        #expect(it.taps.made.isEmpty)
+    }
+
+    @Test("Turning an app down reroutes it, back to 100% hands it back", arguments: ["com.hnc.Discord", "com.spotify.client"])
+    func volumeRoundTrip(bundleID: String) async throws {
+        let discord = makeEngine(bundleID: bundleID)
         discord.engine.applyPersistedSettings()
 
         discord.engine.setVolume(for: discord.app, to: 0.25)
         let tap = try #require(discord.taps.made.last)
         #expect(abs(tap.volume - 0.25) < 1e-6)
-        #expect(discord.engine.mayEchoInScreenShare(discord.app))
+        #expect(discord.engine.mayEchoInScreenShare(discord.app) == CallApps.contains(bundleID))
 
         discord.engine.setVolume(for: discord.app, to: 1.0)
         #expect(!discord.engine.mayEchoInScreenShare(discord.app))

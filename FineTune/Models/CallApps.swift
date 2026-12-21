@@ -6,8 +6,8 @@ import Foundation
 /// Rerouting one of these through a process tap makes its sound come out of *this* app instead.
 /// A call app leaves its own sound out of the screen share it sends, but it cannot know that our
 /// sound is really its own, so the people on the call hear themselves back. Tapping can also break
-/// the app's echo cancellation. `AudioEngine` therefore leaves call apps on normal macOS audio
-/// until the person actually changes something about them.
+/// the app's echo cancellation. `AudioEngine` therefore keeps app-wide features such as loudness
+/// away from call apps, and the panel warns when one of them was turned down.
 nonisolated enum CallApps {
     /// Matched as prefixes, so Discord PTB/Canary and both Teams generations are covered.
     private static let bundleIDPrefixes: [String] = [
