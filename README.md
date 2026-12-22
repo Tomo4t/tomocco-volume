@@ -10,7 +10,7 @@ Needs macOS 15.4 or later. The glass look needs macOS 26; older versions get a f
 
 ```sh
 curl -L -o /tmp/tomocco-volume.zip https://github.com/Tomo4t/tomocco-volume/releases/latest/download/Tomocco-Volume.zip \
-  && ditto -x -k /tmp/tomocco-volume.zip /Applications && open -a "Tomocco Volume"
+  && ditto -x -k /tmp/tomocco-volume.zip /Applications && open "/Applications/Tomocco Volume.app"
 ```
 
 Allow **Screen & System Audio Recording** when macOS asks. If FineTune is installed, quit it first: two mixers would fight over the same apps.
