@@ -1,18 +1,19 @@
 // FineTune/Views/Panel/GlassTile.swift
 import SwiftUI
 
-/// The surface each block of the panel sits on: Apple's Liquid Glass on macOS 26 and later,
-/// a frosted panel with a hairline edge before that.
+/// The surface each block of the panel sits on: Control Center's glass on macOS 26 and later, a
+/// frosted panel with a hairline edge before that.
 struct GlassTile: ViewModifier {
     var cornerRadius: CGFloat = 26
-
-    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
-            // Clear glass turns grey and muddy in light mode.
-            content.glassEffect(colorScheme == .dark ? .clear : .regular, in: shape)
+            content.background {
+                ControlCenterGlass(cornerRadius: cornerRadius)
+                    // The preset's own edge is dimmer than on the real tiles.
+                    .overlay { shape.strokeBorder(.white.opacity(0.4), lineWidth: 0.75) }
+            }
         } else {
             content
                 .background(VisualEffectBackground(material: .hudWindow).clipShape(shape))
@@ -22,22 +23,18 @@ struct GlassTile: ViewModifier {
     }
 }
 
-/// Lets neighbouring glass tiles sample the same backdrop, which Apple asks for when several
-/// glass shapes sit close together. Does nothing before macOS 26.
-struct GlassGroup<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
+extension View {
+    /// White on glass, in light mode too, in the two strengths Control Center uses for text.
+    @ViewBuilder
+    func controlCenterColors() -> some View {
         if #available(macOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) { content }
+            foregroundStyle(Color.white, Color.white.opacity(0.75))
+                .environment(\.colorScheme, .dark)
         } else {
-            content
+            self
         }
     }
-}
 
-extension View {
     func glassTile(cornerRadius: CGFloat = 26) -> some View {
         modifier(GlassTile(cornerRadius: cornerRadius))
     }

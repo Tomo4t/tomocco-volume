@@ -41,6 +41,11 @@ jobs:
         run: |
           brew install --quiet blackhole-2ch || true
           sudo killall coreaudiod || true
+          # GitHub switches transparency off on its Macs, which would hide the glass.
+          for k in reduceTransparency reduceMotion; do defaults write com.apple.universalaccess $k -bool false; sudo defaults write com.apple.universalaccess $k -bool false; done
+          defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool false
+          defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+          killall cfprefsd universalaccessd ControlCenter Dock SystemUIServer || true
           sleep 3
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
           for shot in "plain dark" "plain light" "sharing dark" "sharing light"; do
@@ -81,7 +86,8 @@ jobs:
           ./mouse $ICON; sleep 2; shot 1-open
           ./mouse 700 500; sleep 1; shot 2-clicked-away
           ./mouse $ICON; sleep 2; ./mouse 1461 83 1560 83; sleep 1; shot 3-dragged
-          ./mouse 700 500; sleep 1; shot 4-clicked-away
+          # Next to the tiles, but still inside the window with its see-through border.
+          ./mouse 1270 200; sleep 1; shot 4-clicked-away
           ./mouse $ICON; sleep 2; ./mouse $ICON; sleep 1; shot 5-icon-again
           ./mouse $ICON; sleep 2; ./mouse 1646 302; sleep 1; shot 6-used-control-center
           ./mouse 700 500; sleep 1

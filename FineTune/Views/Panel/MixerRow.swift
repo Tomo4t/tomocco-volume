@@ -14,7 +14,7 @@ struct MixerTile<Icon: View>: View {
     @ViewBuilder let icon: Icon
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4.5) {
             HStack(spacing: 6) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
@@ -56,7 +56,8 @@ extension View {
     func panelTile() -> some View {
         self
             .padding(.horizontal, 16)
-            .padding(.vertical, 9)
+            .padding(.top, 7.5)
+            .padding(.bottom, 9)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             .contentShape(Rectangle())
             .glassTile()

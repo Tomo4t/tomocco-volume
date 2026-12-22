@@ -256,4 +256,12 @@ struct UnchangedAppPassthroughTests {
         #expect(image.size.width == 34)
         #expect(await AppIconLoader.fileIcon(pid: nil, bundleID: "com.example.not-installed") == nil)
     }
+
+    @Test("A helper app inside another app belongs to that app")
+    func helperBelongsToItsApp() {
+        func outer(_ path: String) -> String? { AudioProcessMonitor.outermostApp(containing: URL(fileURLWithPath: path))?.path }
+        #expect(outer("/Applications/Discord.app/Contents/Frameworks/Discord Helper (Renderer).app") == "/Applications/Discord.app")
+        #expect(outer("/Applications/A.app/Contents/B.app/Contents/C.app") == "/Applications/A.app")
+        #expect(outer("/Applications/Discord.app") == nil)
+    }
 }

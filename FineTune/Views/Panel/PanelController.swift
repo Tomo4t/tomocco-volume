@@ -3,21 +3,12 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-/// Borderless panel that can take keyboard focus without activating the app, so opening it
-/// never pulls the person out of what they are doing.
-private final class MixerPanel: NSPanel {
-    var onCancel: (() -> Void)?
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-    override func cancelOperation(_ sender: Any?) { onCancel?() }
-}
-
 /// Owns the glass panel. It opens beside Control Center, together with it, or below the app's own
 /// menu bar icon if the person has switched that on.
 @MainActor
 final class PanelController: NSObject, MenuBarPopupControlling {
-    static let closeDuration: TimeInterval = 0.2
+    private static let openDuration: TimeInterval = 0.36
+    private static let closeDuration: TimeInterval = 0.2
 
     /// `MenuBarIconCoordinator` finds the menu bar button by this title to keep its icon current.
     static let statusItemTitle = "FineTune"
@@ -33,7 +24,7 @@ final class PanelController: NSObject, MenuBarPopupControlling {
 
     private let controlCenter = ControlCenterWatcher()
     private var statusItem: NSStatusItem?
-    private var panel: MixerPanel?
+    private var panel: GlassPanel?
     private var settingsWindow: NSWindow?
     private var localMonitor: Any?
     private var outsideMonitor: Any?
@@ -41,6 +32,8 @@ final class PanelController: NSObject, MenuBarPopupControlling {
     /// The person clicked in the panel. That dismisses Control Center, but the panel stays until
     /// they click somewhere else.
     private var isKeptOpen = false
+    /// The panel grows out of this point of its window (from the top left, 0 to 1).
+    private var anchor = CGPoint(x: 1, y: 0)
 
     init(audioEngine: AudioEngine, popupVisibility: PopupVisibilityService, launchIcon: NSImage) {
         self.audioEngine = audioEngine
@@ -112,6 +105,11 @@ final class PanelController: NSObject, MenuBarPopupControlling {
     private func handleMouseDown(_ event: NSEvent) -> Bool {
         guard let window = event.window else { return false }
         if window === panel {
+            // The window is larger than the tiles, and only they count.
+            guard isOnTiles(event.locationInWindow, in: window) else {
+                close()
+                return true
+            }
             isKeptOpen = true
             panel?.makeKey()
             return false
@@ -127,6 +125,12 @@ final class PanelController: NSObject, MenuBarPopupControlling {
         }
         close()
         return false
+    }
+
+    private func isOnTiles(_ point: NSPoint, in window: NSWindow) -> Bool {
+        let margin = MixerPanelView.margin
+        let x = point.x - margin.left, y = window.frame.height - point.y - margin.top
+        return (0...MixerPanelView.width).contains(x) && (0...model.tilesHeight).contains(y)
     }
 
     // MARK: - Opening and closing
@@ -146,41 +150,53 @@ final class PanelController: NSObject, MenuBarPopupControlling {
 
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        panel.appearance = audioEngine.settingsManager.appSettings.appearance.nsAppearance
+        if #available(macOS 26.0, *) {
+            panel.appearance = NSAppearance(named: .darkAqua)
+        } else {
+            panel.appearance = audioEngine.settingsManager.appSettings.appearance.nsAppearance
+        }
 
-        let width = MixerPanelView.width + MixerPanelView.margin * 2
-        let x: CGFloat, top: CGFloat, bottom: CGFloat
+        // Where the tiles go: left edge, top edge, and how far down they may reach.
+        let left: CGFloat, top: CGFloat, bottom: CGFloat
         var isBeside = false
         switch placement {
         case .belowIcon(let button):
             guard let iconWindow = button.window else { return }
             let icon = iconWindow.convertToScreen(button.convert(button.bounds, to: nil))
             let bounds = (iconWindow.screen ?? NSScreen.main)?.visibleFrame ?? icon
-            // The glass may sit flush with the screen margin; only its see-through border overhangs.
-            let overhang = MixerPanelView.margin - 8
-            x = min(max(icon.midX - width / 2, bounds.minX - overhang), bounds.maxX - width + overhang)
-            top = icon.minY - 7
+            let inset = ControlCenterWatcher.columnInset
+            left = min(max(icon.midX - MixerPanelView.width / 2, bounds.minX + inset), bounds.maxX - MixerPanelView.width - inset)
+            top = icon.minY - ControlCenterWatcher.topInset
             bottom = bounds.minY
-            model.anchor = UnitPoint(x: (icon.midX - x) / width, y: 0)
             button.highlight(true)
         case .corner(let screen):
-            x = Self.columnX(0, on: screen)
+            left = Self.columnLeft(0, on: screen)
             top = screen.visibleFrame.maxY - ControlCenterWatcher.topInset
             bottom = screen.visibleFrame.minY
-            model.anchor = .topTrailing
         case .besideControlCenter(let screen, let menuBarHeight):
             isBeside = true
-            x = Self.columnX(1, on: screen)
+            left = Self.columnLeft(1, on: screen)
             top = screen.frame.maxY - menuBarHeight - ControlCenterWatcher.topInset
                 - (Self.isPrivacyLabelShown ? ControlCenterWatcher.privacyLabelHeight : 0)
             bottom = screen.visibleFrame.minY
-            model.anchor = .topTrailing
         }
 
-        let height = max(240, min(900, top - bottom - 8))
-        panel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
-        model.maxHeight = height
+        let margin = MixerPanelView.margin
+        let maxHeight = max(240, min(900, top - bottom - 8))
+        let frame = NSRect(
+            x: left - margin.left,
+            y: top - maxHeight - margin.bottom,
+            width: margin.left + MixerPanelView.width + margin.right,
+            height: margin.top + maxHeight + margin.bottom
+        )
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        model.maxHeight = maxHeight
         model.isBesideControlCenter = isBeside
+        if case .belowIcon(let button) = placement, let iconWindow = button.window {
+            anchor = CGPoint(x: (iconWindow.frame.midX - frame.minX) / frame.width, y: 0)
+        } else {
+            anchor = CGPoint(x: 1, y: 0)
+        }
 
         panel.orderFrontRegardless()
         // Taking the keyboard would dismiss Control Center.
@@ -198,14 +214,19 @@ final class PanelController: NSObject, MenuBarPopupControlling {
             }
         }
 
-        // One turn later, so the closed state has been drawn and there is something to animate from.
-        DispatchQueue.main.async { [model] in model.isOpen = true }
+        model.isOpen = true
+        animatePanel(open: true)
     }
 
-    /// Left edge of the window that puts the tiles in the given column, counted from the right.
-    private static func columnX(_ column: CGFloat, on screen: NSScreen) -> CGFloat {
+    private func animatePanel(open: Bool) {
+        let scale: CGFloat = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : model.isBesideControlCenter ? 0.92 : 0.6
+        panel?.animate(open: open, scale: scale, anchor: anchor, duration: open ? Self.openDuration : Self.closeDuration)
+    }
+
+    /// Left edge of the tiles in the given column, counted from the right.
+    private static func columnLeft(_ column: CGFloat, on screen: NSScreen) -> CGFloat {
         let step = ControlCenterWatcher.columnWidth + ControlCenterWatcher.columnGap
-        return screen.frame.maxX - ControlCenterWatcher.columnInset - ControlCenterWatcher.columnWidth - step * column - MixerPanelView.margin
+        return screen.frame.maxX - ControlCenterWatcher.columnInset - ControlCenterWatcher.columnWidth - step * column
     }
 
     /// While an app uses the microphone or records the screen, Control Center names it above its
@@ -224,6 +245,7 @@ final class PanelController: NSObject, MenuBarPopupControlling {
     func close() {
         guard panel?.isVisible == true, closeTask == nil else { return }
         model.isOpen = false
+        animatePanel(open: false)
         isKeptOpen = false
         popupVisibility.isVisible = false
         statusItem?.button?.highlight(false)
@@ -238,23 +260,8 @@ final class PanelController: NSObject, MenuBarPopupControlling {
         }
     }
 
-    private func makePanel() -> MixerPanel {
-        let panel = MixerPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.level = .popUpMenu
-        // Stationary, like Control Center, so it also shows while the windows are moved aside to
-        // reveal the desktop.
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
+    private func makePanel() -> GlassPanel {
+        let panel = GlassPanel()
         panel.onCancel = { [weak self] in self?.close() }
 
         let host = NSHostingView(rootView: MixerPanelView(

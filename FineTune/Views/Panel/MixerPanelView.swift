@@ -3,58 +3,52 @@ import AppKit
 import AudioToolbox
 import SwiftUI
 
-/// Open/closed state shared between the window controller and the view, so opening and closing
-/// are animated by SwiftUI while the window itself never moves or resizes.
+/// What the window controller tells the view.
 @Observable
 @MainActor
 final class PanelModel {
     var isOpen = false
-    /// Where the menu bar icon sits above the panel. The panel grows out of this point.
-    var anchor: UnitPoint = .top
     /// Opened together with Control Center, as one more column of it.
     var isBesideControlCenter = false
     /// Tallest the panel may get on this screen.
     var maxHeight: CGFloat = 700
+    /// How tall the tiles are together, reported by the view.
+    @ObservationIgnored var tilesHeight: CGFloat = 0
 }
 
 struct MixerPanelView: View {
     static let width = ControlCenterWatcher.columnWidth
-    static let margin: CGFloat = 18
+    /// Room around the tiles for the blur to fade out. On the right it has to end where Control
+    /// Center's own tiles begin, at the top where the menu bar begins.
+    static let margin = NSEdgeInsets(
+        top: ControlCenterWatcher.topInset, left: 90, bottom: 90, right: ControlCenterWatcher.columnGap
+    )
 
     let model: PanelModel
     let audioEngine: AudioEngine
     let onOpenSettings: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var closedScale: CGFloat { reduceMotion ? 1 : model.isBesideControlCenter ? 0.92 : 0.35 }
-
     var body: some View {
-        VStack(spacing: 0) {
-            GlassGroup(spacing: 6) {
-                VStack(spacing: ControlCenterWatcher.columnGap) {
-                    // Control Center already has the Mac's own volume.
-                    if !model.isBesideControlCenter {
-                        SoundTile(audioEngine: audioEngine)
-                    }
-                    AppTiles(
-                        audioEngine: audioEngine,
-                        maxHeight: model.maxHeight - (model.isBesideControlCenter ? 0 : 76),
-                        onOpenSettings: onOpenSettings
-                    )
-                }
+        let margin = Self.margin
+        VStack(spacing: ControlCenterWatcher.columnGap) {
+            // Control Center already has the Mac's own volume.
+            if !model.isBesideControlCenter {
+                SoundTile(audioEngine: audioEngine)
             }
-            .frame(width: Self.width)
-            .padding(.horizontal, Self.margin)
-            .scaleEffect(model.isOpen ? 1 : closedScale, anchor: model.anchor)
-            .opacity(model.isOpen ? 1 : 0)
-            Spacer(minLength: 0)
+            AppTiles(
+                audioEngine: audioEngine,
+                maxHeight: model.maxHeight - (model.isBesideControlCenter ? 0 : 76),
+                onOpenSettings: onOpenSettings
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(
-            model.isOpen ? .spring(response: 0.36, dampingFraction: 0.82) : .easeIn(duration: PanelController.closeDuration),
-            value: model.isOpen
-        )
+        .frame(width: Self.width)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.tilesHeight = $0 }
+        .padding(EdgeInsets(top: margin.top, leading: margin.left, bottom: margin.bottom, trailing: margin.right))
+        .background {
+            if #available(macOS 26.0, *) { ControlCenterBackdrop(fade: margin) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .controlCenterColors()
     }
 }
 

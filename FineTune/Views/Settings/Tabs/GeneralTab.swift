@@ -48,7 +48,9 @@ struct GeneralTab: View {
             SettingsRowDivider()
             SettingsRow(
                 "Theme",
-                description: "Match macOS, or lock to Light or Dark"
+                description: ControlCenterWatcher.isSupported
+                    ? "For this window and the volume display. The sliders always look like Control Center"
+                    : "Match macOS, or lock to Light or Dark"
             ) {
                 ThemeTilePicker(selection: $settings.appSettings.appearance)
             }

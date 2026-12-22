@@ -149,6 +149,25 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
         return nil
     }
 
+    /// Discord, Chrome and many others play their sound from small helper apps inside their own
+    /// app. Those have names like "Discord Helper (Renderer)" and no icon.
+    private func mainApp(of app: NSRunningApplication, in runningApps: [NSRunningApplication]) -> NSRunningApplication {
+        guard app.activationPolicy != .regular, let url = app.bundleURL,
+              let outer = Self.outermostApp(containing: url)?.standardizedFileURL.path else { return app }
+        return runningApps.first { $0.bundleURL?.standardizedFileURL.path == outer } ?? app
+    }
+
+    /// The app that has this one somewhere inside it, or nil if it stands on its own.
+    nonisolated static func outermostApp(containing url: URL) -> URL? {
+        var result: URL?
+        var folder = url.deletingLastPathComponent()
+        while folder.pathComponents.count > 1 {
+            if folder.pathExtension == "app" { result = folder }
+            folder.deleteLastPathComponent()
+        }
+        return result
+    }
+
     func start() {
         guard processListListenerBlock == nil else { return }
 
@@ -234,7 +253,8 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
 
                 // Check if it's a real app bundle (.app), not an XPC service (.xpc)
                 let isRealApp = directApp?.bundleURL?.pathExtension == "app"
-                let resolvedApp = isRealApp ? directApp : findResponsibleApp(for: pid, in: runningAppsByPID)
+                let foundApp = isRealApp ? directApp : findResponsibleApp(for: pid, in: runningAppsByPID)
+                let resolvedApp = foundApp.map { mainApp(of: $0, in: runningApps) }
                 let parentPID = resolvedApp?.processIdentifier ?? pid
                 let isHelper = parentPID != pid
 
