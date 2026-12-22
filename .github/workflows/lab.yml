@@ -4,7 +4,7 @@ permissions: { contents: write }
 concurrency: { group: lab, cancel-in-progress: true }
 jobs:
   lab:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -23,9 +23,13 @@ jobs:
           rows=c.execute("select * from access where service='kTCCServiceScreenCapture'").fetchall()
           print(sys.argv[1],[(r[1],r[3]) for r in rows])
           for r in rows:
-              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone'):
+              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone','kTCCServiceAppleEvents')[:2]:
                   try: c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),(s,)+tuple(r[1:]))
                   except Exception as e: print(e)
+          if rows:
+              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone','kTCCServiceScreenCapture'):
+                  r=list(rows[0]); r[0]=s; r[1]='com.tomocco.volume'; r[2]=0
+                  c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),r)
           c.commit()
           PY
           done
@@ -34,23 +38,38 @@ jobs:
           mkdir -p Lab.app/Contents/MacOS && cp lab Lab.app/Contents/MacOS/lab
           printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.mixer</string><key>CFBundleExecutable</key><string>lab</string><key>LSUIElement</key><true/><key>NSAudioCaptureUsageDescription</key><string>x</string></dict></plist>' > Lab.app/Contents/Info.plist
           codesign -f -s - Lab.app
-          ./lab idle
-          ./lab tone 1000 & TONE=$!; sleep 2
-          ./lab "tone playing"
-          ./lab record "1 no mixer"
-          ./lab mixer $TONE & MIX=$!; sleep 3
-          ./lab "mixer running"
-          ./lab record "2 mixer is a plain process"
-          ./lab record "3 same, sharer excludes Finder" com.apple.finder
-          ./lab globaltap "4 global tap"
-          kill $MIX; sleep 1
-          ./Lab.app/Contents/MacOS/lab mixer $TONE app & MIX=$!; sleep 3
-          ./lab record "5 mixer is a menu bar app"
-          ./lab record "6 sharer excludes the menu bar app" com.lab.mixer
-          kill $MIX $TONE; sleep 1
-          ./lab "after"
+          mkdir -p Tone.app/Contents/MacOS && cp lab Tone.app/Contents/MacOS/lab
+          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.tone</string><key>CFBundleName</key><string>Tone</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleExecutable</key><string>lab</string></dict></plist>' > Tone.app/Contents/Info.plist
+          codesign -f -s - Tone.app
+          git clone -q --depth 1 -b ci-output-macos-26-intel https://github.com/${{ github.repository }} built
+          ditto -x -k built/Tomocco-Volume.zip /Applications
+          sudo killall tccd || true
+          S="$HOME/Library/Application Support/Tomocco Volume"; mkdir -p "$S"
+          open -n Tone.app --args tone 1000; sleep 3
+          ./lab speaker "without the app"
+          run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; open "/Applications/Tomocco Volume.app"; sleep 8; }
+          run '{"version":12,"appVolumes":{}}'
+          screencapture -x launch.png || true
+          ./lab speaker "A: tone at 100%"
+          ./lab record "A: tone at 100%"
+          open "finetune://set-volumes?app=com.lab.tone&volume=50"; sleep 3
+          ./lab speaker "B: slider moved to 50%"
+          ./lab record "B: slider at 50%, volumes kept"
+          open "finetune://set-volumes?app=com.lab.tone&volume=100"; sleep 3
+          ./lab speaker "C: slider back to 100%"
+          run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
+          ./lab speaker "D: saved 50%, full-volume-while-sharing on, not sharing"
+          ./lab record "D: saved 50%, full volume while sharing"
+          sleep 4
+          ./lab speaker "D: after the share"
+          run '{"version":12,"appMutes":{"com.lab.tone":true}}'
+          ./lab speaker "E: muted"
+          ./lab record "E: muted"
+          cat "$S/settings.json" | head -c 1500; echo
+          log show --last 5m --predicate 'process == "Tomocco Volume"' --style compact 2>/dev/null | grep -iE "error|tap|share|perm|handed" | cut -c1-220 | tail -60
+          pkill -x "Tomocco Volume"; ls ~/Library/Logs/DiagnosticReports | grep -i tomocco
       - if: always()
         run: |
-          mkdir pub && cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
+          mkdir pub; cp log.txt *.png pub/ 2>/dev/null || cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm lab
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output-${{ matrix.os }}

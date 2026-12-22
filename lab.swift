@@ -78,9 +78,10 @@ case "record": // record <label> [excluding bundle ids…]: whole-screen share w
             let r = Recorder(), s = SCStream(filter: SCContentFilter(display: c.displays[0], excludingApplications: out, exceptingWindows: []), configuration: cfg, delegate: r)
             try s.addStreamOutput(r, type: .screen, sampleHandlerQueue: r.q); try s.addStreamOutput(r, type: .audio, sampleHandlerQueue: r.q)
             try await s.startCapture(); try await Task.sleep(for: .seconds(1)); r.q.sync { r.left = [] }
-            try await Task.sleep(for: .seconds(3)); signals("sharing")
+            try await Task.sleep(for: .seconds(3))
+            let sp = Process(); sp.executableURL = URL(fileURLWithPath: args[0]); sp.arguments = ["speaker", "during share, \(args[2])"]; try sp.run(); sp.waitUntilExit()
             let x = r.q.sync { r.left }
-            print("RESULT \(args[2]): samples=\(x.count) original(1k)=\(level(x, 1000, 48000)) ourCopy(2k)=\(level(x, 2000, 48000)) reference(3k)=\(level(x, 3000, 48000))")
+            print("FRIENDS \(args[2]): tone=\(level(x, 1000, 48000)) samples=\(x.count)")
             try await s.stopCapture()
         } catch { print("record failed: \(error)") }
         exit(0)
@@ -97,6 +98,14 @@ case "globaltap": // the other way a call app can grab system sound
     AudioDeviceCreateIOProcIDWithBlock(&id, agg, q) { _, i, _, _, _ in let b = i.pointee.mBuffers; if let m = b.mData?.assumingMemoryBound(to: Float.self) { let ch = max(1, Int(b.mNumberChannels)); for k in stride(from: 0, to: Int(b.mDataByteSize) / 4, by: ch) { x.append(m[k]) } } }
     AudioDeviceStart(agg, id); sleep(3); signals("global tap running"); let y = q.sync { x }
     print("RESULT \(args[2]): samples=\(y.count) original(1k)=\(level(y, 1000, 48000)) ourCopy(2k)=\(level(y, 2000, 48000))"); exit(0)
+
+case "speaker": // speaker <label>: what actually reaches the output device
+    var a = addr(kAudioHardwarePropertyDefaultOutputDevice), dev = AudioObjectID(0), z = UInt32(4); AudioObjectGetPropertyData(sys, &a, 0, nil, &z, &dev)
+    var x: [Float] = [], id: AudioDeviceIOProcID?; let q = DispatchQueue(label: "s")
+    AudioDeviceCreateIOProcIDWithBlock(&id, dev, q) { _, i, _, _, _ in let b = i.pointee.mBuffers; if let m = b.mData?.assumingMemoryBound(to: Float.self) { let ch = max(1, Int(b.mNumberChannels)); for k in stride(from: 0, to: Int(b.mDataByteSize) / 4, by: ch) { x.append(m[k]) } } }
+    AudioDeviceStart(dev, id); sleep(2); let y = q.sync { x }
+    let ours = processes().filter { str($0, kAudioProcessPropertyBundleID) == "com.tomocco.volume" }.map { "running=\(u32($0, kAudioProcessPropertyIsRunning)) out=\(u32($0, kAudioProcessPropertyIsRunningOutput))" }
+    print("SPEAKER \(args[2]): tone=\(level(y, 1000, 48000)) samples=\(y.count) | Tomocco Volume \(ours)"); exit(0)
 
 default: signals(args[1])
 }
