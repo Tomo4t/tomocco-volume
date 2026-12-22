@@ -123,7 +123,7 @@ jobs:
           grep -nE "error:|warning: .*FineTune/Views/Panel|✘|failed|Test run" out/test.log | head -150 > pub/test-summary.txt || true
           grep -nE "error:|BUILD" out/release.log | head -80 > pub/release-summary.txt || true
           tail -60 out/test.log > pub/test-tail.txt || true
-          tail -n 30 out/plain-*.log out/sharing-*.log > pub/demo-log.txt 2>/dev/null || true
+          tail -n 90 out/plain-*.log out/sharing-*.log out/cc.log > pub/demo-log.txt 2>/dev/null || true
           cd pub && git init -q -b ci-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output-${{ matrix.os }}

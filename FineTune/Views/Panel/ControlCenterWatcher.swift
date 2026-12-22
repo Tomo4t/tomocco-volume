@@ -62,6 +62,12 @@ final class ControlCenterWatcher {
             guard let first = panel, let self else { return }
             self.isOpen = true
             self.onOpen?(screen)
+            #if DEBUG
+            if DemoMode.scene != nil {
+                for window in self.windows() { print("open:", window) }
+                fflush(stdout)
+            }
+            #endif
 
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(30))
