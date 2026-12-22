@@ -1,0 +1,192 @@
++ sw_vers
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
++ csrutil status
+System Integrity Protection status: disabled.
++ brew install --quiet blackhole-2ch switchaudio-osx
+::warning::You are using macOS on Intel x86_64.%0AWe do not provide support for this platform (as-of September 2026, announced August 2025).%0A%0AApple have dropped Intel x86_64 support in macOS Golden Gate (27).%0AGitHub Actions are dropping macOS Intel x86_64 runners in 2027.%0AHomebrew is a non-profit project run entirely by volunteers, not employees.%0AIf the biggest companies in the world cannot support macOS Intel x86_64%0Aany longer, sadly neither can we.%0A%0AHomebrew no longer builds bottles for this configuration.%0AConsider MacPorts, which provides binary packages for this macOS version:%0A  https://www.macports.org
+
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest switchaudio-osx (1.2.2)
+[32m==>[0m [1mFetching downloads for: [32mswitchaudio-osx[39m and [32mblackhole-2ch[39m[0m
+✔︎ Cask blackhole-2ch (0.7.1)
+✔︎ Bottle switchaudio-osx (1.2.2)
+[34m==>[0m [1mPouring switchaudio-osx--1.2.2.sonoma.bottle.tar.gz[0m
+🍺  /usr/local/Cellar/switchaudio-osx/1.2.2: 9 files, 98.8KB
+[32m==>[0m [1mInstalling Cask [32mblackhole-2ch[39m[0m
+[34m==>[0m [1mRunning installer for blackhole-2ch with `sudo` (which may request your password)...[0m
+installer: Package name is BlackHole: Audio Loopback Driver (2ch) 0.7.1
+installer: Installing at base path /
+installer: The install was successful.
+installer: The install requires restarting now.
+🍺  blackhole-2ch was successfully installed!
+[32m==>[0m [1mCaveats[0m
+[34m==>[0m [1mblackhole-2ch[0m
+You must reboot for the installation of blackhole-2ch to take effect.
+
+This is a Tier 3 configuration:
+  [4mhttps://docs.brew.sh/Support-Tiers#tier-3[24m
+Please do not file Homebrew issues for problems specific to Tier 3.
+Ask the community on Homebrew Discussions:
+  [4mhttps://github.com/orgs/Homebrew/discussions[24m
++ sudo killall coreaudiod
++ sleep 3
++ SwitchAudioSource -a
+BlackHole 2ch
+Null Audio Device
+BlackHole 2ch
+Null Audio Device
++ SwitchAudioSource -t output -s 'BlackHole 2ch'
+output audio device set to "BlackHole 2ch"
++ for db in '"$HOME/Library/Application Support/com.apple.TCC/TCC.db"' '"/Library/Application Support/com.apple.TCC/TCC.db"'
++ sudo python3 - '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db'
+/Users/runner/Library/Application Support/com.apple.TCC/TCC.db [('/bin/bash', 2), ('/opt/hca/hosted-compute-agent', 2), ('/usr/bin/osascript', 2), ('/usr/local/opt/runner/provisioner/provisioner', 2), ('com.apple.Terminal', 2)]
++ for db in '"$HOME/Library/Application Support/com.apple.TCC/TCC.db"' '"/Library/Application Support/com.apple.TCC/TCC.db"'
++ sudo python3 - '/Library/Application Support/com.apple.TCC/TCC.db'
+/Library/Application Support/com.apple.TCC/TCC.db [('/bin/bash', 2), ('/opt/hca/hosted-compute-agent', 2), ('/usr/local/opt/runner/provisioner/provisioner', 2)]
++ sudo killall tccd
++ sleep 1
++ swiftc -swift-version 5 -parse-as-library lab.swift -o lab
++ swiftc -swift-version 5 lab.swift -o lab
++ mkdir -p Lab.app/Contents/MacOS
++ cp lab Lab.app/Contents/MacOS/lab
++ printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.mixer</string><key>CFBundleExecutable</key><string>lab</string><key>LSUIElement</key><true/><key>NSAudioCaptureUsageDescription</key><string>x</string></dict></plist>'
++ codesign -f -s - Lab.app
++ mkdir -p Tone.app/Contents/MacOS
++ cp lab Tone.app/Contents/MacOS/lab
++ printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.tone</string><key>CFBundleName</key><string>Tone</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleExecutable</key><string>lab</string></dict></plist>'
++ codesign -f -s - Tone.app
++ git clone -q --depth 1 -b ci-output-macos-26-intel https://github.com/Tomo4t/tomocco-volume built
++ ditto -x -k built/Tomocco-Volume.zip /Applications
++ sudo killall tccd
++ S='/Users/runner/Library/Application Support/Tomocco Volume'
++ mkdir -p '/Users/runner/Library/Application Support/Tomocco Volume'
++ open -n Tone.app --args tone 1000
++ sleep 3
++ ./lab speaker 'without the app'
+SPEAKER without the app: tone=-16.7 dB samples=90112 | Tomocco Volume []
++ set +e
++ run '{"version":12,"appVolumes":{}}'
++ pkill -x 'Tomocco Volume'
++ sleep 2
++ echo '{"version":12,"appVolumes":{}}'
++ open '/Applications/Tomocco Volume.app'
++ sleep 8
++ screencapture -x launch.png
++ ./lab speaker 'A: tone at 100%'
+SPEAKER A: tone at 100%: tone=-18.7 dB samples=97280 | Tomocco Volume ["running=0 out=0"]
++ ./lab record 'A: tone at 100%'
+== A: tone at 100% | excluded: [] | lab known as app: []
+SPEAKER during share, A: tone at 100%: tone=-14.0 dB samples=97280 | Tomocco Volume ["running=0 out=0"]
+FRIENDS A: tone at 100%: tone=-14.7 dB samples=253440
++ open 'finetune://set-volumes?app=com.lab.tone&volume=50'
++ sleep 3
++ ./lab speaker 'B: slider moved to 50%'
+SPEAKER B: slider moved to 50%: tone=-20.0 dB samples=97280 | Tomocco Volume ["running=1 out=1"]
++ ./lab record 'B: slider at 50%, volumes kept'
+== B: slider at 50%, volumes kept | excluded: [] | lab known as app: []
+SPEAKER during share, B: slider at 50%, volumes kept: tone=-20.0 dB samples=96256 | Tomocco Volume ["running=1 out=1"]
+FRIENDS B: slider at 50%, volumes kept: tone=-11.5 dB samples=256320
++ open 'finetune://set-volumes?app=com.lab.tone&volume=100'
++ sleep 3
++ ./lab speaker 'C: slider back to 100%'
+SPEAKER C: slider back to 100%: tone=-14.0 dB samples=97792 | Tomocco Volume ["running=0 out=0"]
++ run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
++ pkill -x 'Tomocco Volume'
++ sleep 2
++ echo '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
++ open '/Applications/Tomocco Volume.app'
++ sleep 8
++ ./lab speaker 'D: saved 50%, full-volume-while-sharing on, not sharing'
+SPEAKER D: saved 50%, full-volume-while-sharing on, not sharing: tone=-31.6 dB samples=98304 | Tomocco Volume ["running=1 out=1"]
++ ./lab record 'D: saved 50%, full volume while sharing'
+== D: saved 50%, full volume while sharing | excluded: [] | lab known as app: []
+SPEAKER during share, D: saved 50%, full volume while sharing: tone=-15.8 dB samples=97792 | Tomocco Volume ["running=0 out=0"]
+FRIENDS D: saved 50%, full volume while sharing: tone=-15.1 dB samples=251520
++ sleep 4
++ ./lab speaker 'D: after the share'
+SPEAKER D: after the share: tone=-26.0 dB samples=98816 | Tomocco Volume ["running=1 out=1"]
++ run '{"version":12,"appMutes":{"com.lab.tone":true}}'
++ pkill -x 'Tomocco Volume'
++ sleep 2
++ echo '{"version":12,"appMutes":{"com.lab.tone":true}}'
++ open '/Applications/Tomocco Volume.app'
++ sleep 8
++ ./lab speaker 'E: muted'
+SPEAKER E: muted: tone=silent samples=99840 | Tomocco Volume ["running=1 out=1"]
++ ./lab record 'E: muted'
+== E: muted | excluded: [] | lab known as app: []
+SPEAKER during share, E: muted: tone=silent samples=96768 | Tomocco Volume ["running=1 out=1"]
+FRIENDS E: muted: tone=-14.0 dB samples=263040
++ cat '/Users/runner/Library/Application Support/Tomocco Volume/settings.json'
++ head -c 1500
+{"favoriteAutoEQProfiles":[],"ignoredApps":[],"softwareDeviceVolumes":{},"deviceIconOverrides":{},"ignoredAppInfo":{},"appDeviceSelectionMode":{},"appMutes":{"com.lab.tone":true},"softwareDeviceMuteStates":{},"pinnedApps":[],"hiddenInputDeviceUIDs":[],"appSelectedDeviceUIDs":{},"appSettings":{"defaultNewAppVolume":1,"fullVolumeWhileSharing":false,"loudnessCompensationEnabled":false,"appearance":"system","launchAtLogin":false,"mediaKeyControlEnabled":true,"popupSize":"comfortable","menuBarIconStyle":"Default","lockInputDevice":true,"customShortcuts":{},"hudStyle":"tahoe","volumeHotkeyStep":"normal","showDeviceDisconnectAlerts":true,"loudnessEqualizationEnabled":false},"inputDevicePriority":["BlackHole2ch_UID","NullAudioDevice_UID"],"ddcSavedVolumes":{},"ddcMuteStates":{},"systemSoundsFollowsDefault":true,"deviceVolumeTierOverride":{},"hiddenOutputDeviceUIDs":[],"appVolumes":{},"appBoosts":{},"userEQPresets":[],"pinnedAppInfo":{},"ddcVolumes":{},"appDeviceRouting":{},"outputDevicePriority":["BlackHole2ch_UID","NullAudioDevice_UID"],"autoEQPreampEnabled":true,"version":12,"softwareDeviceSavedVolumes":{},"appEQSettings":{},"deviceAutoEQ":{}}+ echo
+
++ log show --last 5m --predicate 'process == "Tomocco Volume"' --style compact
++ grep -iE 'error|tap|share|perm|handed'
++ cut -c1-220
++ tail -60
+2026-12-22 00:17:21.617 Df Tomocco Volume[3163:3132] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-22 00:17:22.431 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:22.431 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:22.431 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:17:22.496 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:22.496 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:22.496 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:17:32.837 Df Tomocco Volume[3163:3161] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-22 00:17:40.431 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:40.431 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:40.431 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:17:40.438 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:40.438 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:40.438 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:17:53.287 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:53.287 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:53.287 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:17:53.291 Df Tomocco Volume[3163:3132] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:17:53.291 E  Tomocco Volume[3163:3132] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:17:53.291 Df Tomocco Volume[3163:3132] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:00.381 Df Tomocco Volume[3944:3a62] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-22 00:18:00.607 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:00.607 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:00.607 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:00.612 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:00.612 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:00.612 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:00.886 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:00.886 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:00.886 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:00.890 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:00.890 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:00.890 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:10.883 Df Tomocco Volume[3944:3a7c] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-22 00:18:15.685 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:15.685 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:15.685 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:15.689 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:15.689 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:15.689 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:17.386 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:17.386 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:17.386 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:17.389 Df Tomocco Volume[3944:3a62] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:17.389 E  Tomocco Volume[3944:3a62] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:17.389 Df Tomocco Volume[3944:3a62] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:25.852 Df Tomocco Volume[4365:3fa9] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-22 00:18:26.061 Df Tomocco Volume[4365:3fa9] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:26.061 E  Tomocco Volume[4365:3fa9] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:26.061 Df Tomocco Volume[4365:3fa9] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:26.067 Df Tomocco Volume[4365:3fa9] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:26.067 E  Tomocco Volume[4365:3fa9] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:26.067 Df Tomocco Volume[4365:3fa9] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:26.327 Df Tomocco Volume[4365:3fa9] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:26.327 E  Tomocco Volume[4365:3fa9] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:26.327 Df Tomocco Volume[4365:3fa9] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:26.331 Df Tomocco Volume[4365:3fa9] (CoreAudio)      HALC_ProxyObject.cpp:881    HALC_ProxyObject::GetPropertyData ('<private>', '<private>', 0, DCFURL): got an error from the server, 0x77686174
+2026-12-22 00:18:26.331 E  Tomocco Volume[4365:3fa9] (CoreAudio)       HALC_ShellObject.mm:488    HALC_ShellObject::GetPropertyData: call to the proxy failed, Error: 2003329396 (<private>)
+2026-12-22 00:18:26.331 Df Tomocco Volume[4365:3fa9] (CoreAudio)             HALPlugIn.cpp:296    HALPlugIn::ObjectGetPropertyData: got an error from the plug-in routine [<private>/<private>/0], Error: 2003329396 (<priva
+2026-12-22 00:18:36.201 Df Tomocco Volume[4365:3fbf] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
++ pkill -x 'Tomocco Volume'
++ ls /Users/runner/Library/Logs/DiagnosticReports
++ grep -i tomocco
