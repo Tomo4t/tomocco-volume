@@ -4,7 +4,7 @@ permissions: { contents: write }
 concurrency: { group: lab, cancel-in-progress: true }
 jobs:
   lab:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -48,29 +48,28 @@ jobs:
           open -n Tone.app --args tone 1000; sleep 3
           ./lab speaker "without the app"
           set +e
-          run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; open "/Applications/Tomocco Volume.app"; sleep 8; }
-          run '{"version":12,"appVolumes":{}}'
-          screencapture -x launch.png || true
-          ./lab speaker "A: tone at 100%"
-          ./lab record "A: tone at 100%"
-          open "finetune://set-volumes?app=com.lab.tone&volume=50"; sleep 3
-          ./lab speaker "B: slider moved to 50%"
-          ./lab record "B: slider at 50%, volumes kept"
-          open "finetune://set-volumes?app=com.lab.tone&volume=100"; sleep 3
-          ./lab speaker "C: slider back to 100%"
+          APP="/Applications/Tomocco Volume.app"
+          run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; T0=$(date +%s); open "$APP"; }
+          # until <label> <running 0|1> : wait up to 60 s for the app to start/stop playing the tone itself
+          until_state() { for i in $(seq 1 30); do R=$(./lab speaker "$1"); echo "$R" | grep -q "running=$2" && break; done; echo "after $(( $(date +%s) - T0 )) s | $R"; }
+          run '{"version":12,"appVolumes":{"com.lab.tone":0.25}}'
+          sleep 4; sample "Tomocco Volume" 2 -file sample-launch.txt >/dev/null 2>&1
+          until_state "1: saved volume applied after launch" 1
+          T0=$(date +%s); open "finetune://set-volumes?app=com.lab.tone&volume=100"
+          until_state "2: moved to 100%" 0
+          ./lab record "2: at 100%"
+          T0=$(date +%s); open "finetune://set-volumes?app=com.lab.tone&volume=50"
+          until_state "3: moved to 50%" 1
+          ./lab record "3: at 50%"
           run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
-          ./lab speaker "D: saved 50%, full-volume-while-sharing on, not sharing"
-          ./lab record "D: saved 50%, full volume while sharing"
-          sleep 4
-          ./lab speaker "D: after the share"
-          run '{"version":12,"appMutes":{"com.lab.tone":true}}'
-          ./lab speaker "E: muted"
-          ./lab record "E: muted"
-          cat "$S/settings.json" | head -c 1500; echo
-          log show --last 5m --predicate 'process == "Tomocco Volume"' --style compact 2>/dev/null | grep -iE "error|tap|share|perm|handed" | cut -c1-220 | tail -60
+          until_state "4: relaunched with full volume while sharing" 1
+          ./lab record "4: full volume while sharing"
+          T0=$(date +%s); until_state "4: after the share" 1
+          log show --last 6m --info --debug --predicate 'process == "Tomocco Volume" AND (subsystem == "com.tomocco.volume" OR subsystem == "com.finetuneapp.FineTune")' --style compact 2>/dev/null | cut -c1-210 > applog.txt
+          head -150 applog.txt
           pkill -x "Tomocco Volume"; ls ~/Library/Logs/DiagnosticReports | grep -i tomocco
       - if: always()
         run: |
-          mkdir pub; cp log.txt *.png pub/ 2>/dev/null || cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
+          mkdir pub; cp log.txt applog.txt sample-launch.txt pub/ 2>/dev/null || cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm lab
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output-${{ matrix.os }}
