@@ -107,6 +107,37 @@ case "speaker": // speaker <label>: what actually reaches the output device
     let ours = processes().filter { str($0, kAudioProcessPropertyBundleID) == "com.tomocco.volume" }.map { "running=\(u32($0, kAudioProcessPropertyIsRunning)) out=\(u32($0, kAudioProcessPropertyIsRunningOutput))" }
     print("SPEAKER \(args[2]): tone=\(level(y, 1000, 48000)) samples=\(y.count) | Tomocco Volume \(ours)"); exit(0)
 
+case "passthru": // passthru <pid> <mix|stream|unmuted> [restart|recreate every 12 s]: like FineTune, plays the tapped sound at half volume
+    let target = object(pid: pid_t(args[2])!)
+    var a = addr(kAudioHardwarePropertyDefaultOutputDevice), dev = AudioObjectID(0), z = UInt32(4); AudioObjectGetPropertyData(sys, &a, 0, nil, &z, &dev)
+    let uid = str(dev, kAudioDevicePropertyDeviceUID)
+    var tap = AudioObjectID(0), agg = AudioObjectID(0), id: AudioDeviceIOProcID?, peak: Float = 0
+    func build() {
+        let d = args[3] == "stream" ? CATapDescription(processes: [target], deviceUID: uid, stream: 0) : CATapDescription(stereoMixdownOfProcesses: [target])
+        d.uuid = UUID(); d.muteBehavior = args[3] == "unmuted" ? .unmuted : .mutedWhenTapped; d.isPrivate = true
+        let e1 = AudioHardwareCreateProcessTap(d, &tap)
+        let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "Lab", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]], kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: d.uuid.uuidString]]]
+        let e2 = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg); usleep(300_000)
+        let e3 = AudioDeviceCreateIOProcIDWithBlock(&id, agg, nil) { _, i, _, o, _ in
+            let ins = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: i)), outs = UnsafeMutableAudioBufferListPointer(o)
+            for b in outs { memset(b.mData!, 0, Int(b.mDataByteSize)) }
+            // the tap comes after the device's own inputs (BlackHole has some)
+            guard let src = ins.last, let sm = src.mData?.assumingMemoryBound(to: Float.self), let dst = outs.first, let dm = dst.mData?.assumingMemoryBound(to: Float.self) else { return }
+            for k in 0..<min(Int(src.mDataByteSize), Int(dst.mDataByteSize)) / 4 { dm[k] = sm[k] * 0.5; peak = max(peak, abs(sm[k])) }
+        }
+        print("passthru \(args[3]) built:", e1, e2, e3, AudioDeviceStart(agg, id))
+    }
+    build()
+    var n = 0
+    Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+        n += 1; print("      tap input peak: \(peak)"); peak = 0
+        guard args.count > 4, n % 6 == 0 else { return }
+        if args[4] == "restart" { AudioDeviceStop(agg, id); print("      restart io:", AudioDeviceStart(agg, id)) }
+        if args[4] == "recreate" { AudioDeviceStop(agg, id); AudioDeviceDestroyIOProcID(agg, id!); AudioHardwareDestroyAggregateDevice(agg); AudioHardwareDestroyProcessTap(tap); print("      recreating"); build() }
+    }
+    RunLoop.main.run()
+
 case "share": // share <seconds>: keep a screen share with sound running
     Task {
         do {

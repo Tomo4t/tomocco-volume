@@ -41,36 +41,22 @@ jobs:
           mkdir -p Tone.app/Contents/MacOS && cp lab Tone.app/Contents/MacOS/lab
           printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.tone</string><key>CFBundleName</key><string>Tone</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleExecutable</key><string>lab</string></dict></plist>' > Tone.app/Contents/Info.plist
           codesign -f -s - Tone.app
-          git clone -q --depth 1 -b ci-output-macos-26-intel https://github.com/${{ github.repository }} built
-          ditto -x -k built/Tomocco-Volume.zip /Applications
-          sudo killall tccd || true
-          S="$HOME/Library/Application Support/Tomocco Volume"; mkdir -p "$S"
-          open -n Tone.app --args tone 1000; sleep 3
-          ./lab speaker "without the app"
-          set +e
-          APP="/Applications/Tomocco Volume.app"
-          run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; T0=$(date +%s); open "$APP"; }
-          # until <label> <running 0|1> : wait up to 60 s for the app to start/stop playing the tone itself
-          until_state() { for i in $(seq 1 30); do R=$(./lab speaker "$1"); echo "$R" | grep -q "running=$2" && break; done; echo "after $(( $(date +%s) - T0 )) s | $R"; }
-          run '{"version":12,"appVolumes":{"com.lab.tone":0.25}}'
-          sleep 4; sample "Tomocco Volume" 2 -file sample-launch.txt >/dev/null 2>&1
-          until_state "1: saved volume applied after launch" 1
-          T0=$(date +%s); open "finetune://set-volumes?app=com.lab.tone&volume=100"
-          until_state "2: moved to 100%" 0
-          ./lab record "2: at 100%"
-          T0=$(date +%s); open "finetune://set-volumes?app=com.lab.tone&volume=50"
-          until_state "3: moved to 50%" 1
-          ./lab share 40 & SH=$!
-          for i in $(seq 1 14); do ./lab speaker "3: at 50%, sharing"; done
-          wait $SH
-          for i in 1 2 3; do ./lab speaker "3: at 50%, share over"; done
-          run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
-          until_state "4: relaunched with full volume while sharing" 1
-          ./lab record "4: full volume while sharing"
-          T0=$(date +%s); until_state "4: after the share" 1
-          log show --last 6m --info --debug --predicate 'process == "Tomocco Volume" AND (subsystem == "com.tomocco.volume" OR subsystem == "com.finetuneapp.FineTune")' --style compact 2>/dev/null | cut -c1-210 > applog.txt
-          head -150 applog.txt
-          pkill -x "Tomocco Volume"; ls ~/Library/Logs/DiagnosticReports | grep -i tomocco
+          set +e; sudo killall tccd; sleep 1
+          open -n Tone.app --args tone 1000; sleep 3; TONE=$(pgrep -f "Tone.app/Contents/MacOS/lab")
+          echo "tone pid $TONE"; ./lab speaker "nothing"
+          for t in "mix" "stream" "unmuted"; do
+            echo "##### $t: tap first, then share"
+            ./lab passthru $TONE $t & P=$!; sleep 3
+            ./lab speaker "$t before share"; ./lab share 8 & S=$!; sleep 3; ./lab speaker "$t in share"; ./lab speaker "$t in share"; wait $S; sleep 1; ./lab speaker "$t after share"; ./lab speaker "$t after share"
+            kill $P; sleep 1
+          done
+          echo "##### share first, then tap"
+          ./lab share 14 & S=$!; sleep 3; ./lab passthru $TONE stream & P=$!; sleep 3; ./lab speaker "stream, made during share"; ./lab speaker "stream, made during share"; wait $S; ./lab speaker "stream, made during share, share over"; kill $P; sleep 1
+          for how in restart recreate; do
+            echo "##### cure: $how"
+            ./lab passthru $TONE stream $how & P=$!; sleep 2; ./lab share 26 & S=$!
+            for i in $(seq 1 9); do ./lab speaker "cure $how"; done; wait $S; for i in 1 2 3 4 5 6; do ./lab speaker "cure $how, share over"; done; kill $P; sleep 1
+          done
       - if: always()
         run: |
           mkdir pub; cp log.txt applog.txt sample-launch.txt pub/ 2>/dev/null || cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
