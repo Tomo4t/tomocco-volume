@@ -4,7 +4,7 @@ permissions: { contents: write }
 concurrency: { group: lab, cancel-in-progress: true }
 jobs:
   lab:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -24,25 +24,14 @@ jobs:
           PY
           done
           sudo killall tccd; sleep 1
-          swiftc cc.swift -o cc && swiftc click.swift -o click
-          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false; killall WindowManager
-          round() {
-            for i in 1 2 3 4; do
-              ./click 1733 15; sleep 3; screencapture -x "$1-$i-a.png"
-              # dark mode button, with and without the label above the tiles
-              ./click 1646 316; sleep 3; screencapture -x "$1-$i-b.png"
-              ./click 700 700; sleep 2
-            done
-          }
-          echo "== without the app"; ./cc 45 > w1.txt & W=$!; round without; wait $W; cat w1.txt
-          echo "== with the app"
-          pkill -x "Tomocco Volume"; curl -sL -o /tmp/tomocco-volume.zip https://github.com/Tomo4t/tomocco-volume/releases/latest/download/Tomocco-Volume.zip && ditto -x -k /tmp/tomocco-volume.zip /Applications && open "/Applications/Tomocco Volume.app"
-          echo "opened: $?"; sleep 10; defaults read "/Applications/Tomocco Volume.app/Contents/Info.plist" CFBundleShortVersionString
-          screencapture -x with-0.png
-          ./cc 45 > w2.txt & W=$!; round with; wait $W; cat w2.txt
-          pgrep -lx "Tomocco Volume"
-          for f in with*.png; do sips -c 760 1000 --cropOffset 0 920 $f >/dev/null; done
-          for f in without*.png; do sips -c 760 1000 --cropOffset 0 920 $f >/dev/null; done
+          swiftc glass.swift -o glass && swiftc click.swift -o click
+          sleep 5
+          ./glass > glass.txt 2>&1 & G=$!
+          sleep 8; screencapture -x 1-alone.png
+          ./click 1733 15; sleep 4; screencapture -x 2-with-cc.png
+          ./click 1646 302; ./click 1646 330; sleep 4; screencapture -x 3-dark.png
+          kill $G; cat glass.txt
+          system_profiler SPDisplaysDataType
       - if: always()
         run: |
           mkdir pub; cp log.txt *.png pub/; cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
