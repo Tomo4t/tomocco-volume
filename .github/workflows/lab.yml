@@ -25,6 +25,11 @@ jobs:
           done
           sudo killall tccd; sleep 1
           swiftc glass.swift -o glass && swiftc click.swift -o click
+          defaults read com.apple.universalaccess; defaults read com.apple.Accessibility | head -40
+          for k in reduceTransparency reduceMotion; do defaults write com.apple.universalaccess $k -bool false; sudo defaults write com.apple.universalaccess $k -bool false; done
+          defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool false
+          defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+          killall cfprefsd; killall universalaccessd; killall ControlCenter; killall Dock; killall SystemUIServer; sleep 8
           sleep 5
           ./glass > glass.txt 2>&1 & G=$!
           sleep 8; screencapture -x 1-alone.png

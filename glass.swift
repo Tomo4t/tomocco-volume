@@ -101,6 +101,7 @@ panels.append(column(3, RawBlur(), set1()))
 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
     print("== glass 8"); dump(panels[0].contentView!.subviews[0].layer!)
     print("== visual effect"); dump(vev.layer!)
+    print("reduce transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency, "motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     print("metal", MTLCreateSystemDefaultDevice()?.name ?? "none")
 }
 DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
