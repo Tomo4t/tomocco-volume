@@ -11,59 +11,31 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           exec > >(tee log.txt) 2>&1
-          set -x
-          sw_vers; csrutil status
-          brew install --quiet blackhole-2ch switchaudio-osx || true
-          sudo killall coreaudiod || true; sleep 3
-          SwitchAudioSource -a; SwitchAudioSource -t output -s "BlackHole 2ch" || true
+          set +e
+          sw_vers
           for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
             sudo python3 - "$db" <<'PY'
           import sqlite3,sys
           c=sqlite3.connect(sys.argv[1])
-          rows=c.execute("select * from access where service='kTCCServiceScreenCapture'").fetchall()
-          print(sys.argv[1],[(r[1],r[3]) for r in rows])
-          for r in rows:
-              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone','kTCCServiceAppleEvents')[:2]:
-                  try: c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),(s,)+tuple(r[1:]))
-                  except Exception as e: print(e)
-          if rows:
-              for s in ('kTCCServiceAudioCapture','kTCCServiceMicrophone','kTCCServiceScreenCapture'):
-                  r=list(rows[0]); r[0]=s; r[1]='com.tomocco.volume'; r[2]=0
-                  c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),r)
+          for r in c.execute("select * from access where service='kTCCServiceScreenCapture'").fetchall():
+              for s in ('kTCCServiceAccessibility','kTCCServicePostEvent'):
+                  c.execute("insert or replace into access values (%s)"%','.join('?'*len(r)),(s,)+tuple(r[1:]))
           c.commit()
           PY
           done
-          sudo killall tccd || true; sleep 1
-          swiftc -swift-version 5 -parse-as-library lab.swift -o lab 2>/dev/null || swiftc -swift-version 5 lab.swift -o lab
-          mkdir -p Lab.app/Contents/MacOS && cp lab Lab.app/Contents/MacOS/lab
-          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.mixer</string><key>CFBundleExecutable</key><string>lab</string><key>LSUIElement</key><true/><key>NSAudioCaptureUsageDescription</key><string>x</string></dict></plist>' > Lab.app/Contents/Info.plist
-          codesign -f -s - Lab.app
-          mkdir -p Tone.app/Contents/MacOS && cp lab Tone.app/Contents/MacOS/lab
-          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.lab.tone</string><key>CFBundleName</key><string>Tone</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleExecutable</key><string>lab</string></dict></plist>' > Tone.app/Contents/Info.plist
-          codesign -f -s - Tone.app
-          set +e
-          git clone -q --depth 1 -b ci-output-macos-26-intel https://github.com/${{ github.repository }} built; git -C built log -1 --format=%s
-          ditto -x -k built/Tomocco-Volume.zip /Applications; sudo killall tccd; sleep 1
-          S="$HOME/Library/Application Support/Tomocco Volume"; mkdir -p "$S"
-          open -n Tone.app --args tone 1000; sleep 3
-          APP="/Applications/Tomocco Volume.app"
-          run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; T0=$(date +%s); open "$APP"; }
-          until_state() { for i in $(seq 1 30); do R=$(./lab speaker "$1"); echo "$R" | grep -q "running=$2" && break; done; echo "after $(( $(date +%s) - T0 )) s | $R"; }
-          share() { ./lab share $2 & SH=$!; for i in $(seq 1 $3); do ./lab speaker "$1"; done; wait $SH; for i in 1 2 3 4; do ./lab speaker "$1 (over)"; done; }
-          run '{"version":12}'; sleep 8
-          share "A: 100%" 10 3
-          run '{"version":12,"appVolumes":{"com.lab.tone":0.25}}'
-          until_state "B: launch with 50% saved" 1
-          share "B: 50%" 24 8
-          share "B again: 50%" 24 8
-          run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
-          until_state "C: launch" 1
-          share "C: full volume while sharing" 14 5
-          log show --last 9m --info --debug --predicate 'process == "Tomocco Volume" AND (subsystem == "com.tomocco.volume" OR subsystem == "com.finetuneapp.FineTune")' --style compact 2>/dev/null | cut -c1-210 > applog.txt
-          grep -iE "silence|share|handed|activated|invalidated|crash" applog.txt | tail -60
-          ls ~/Library/Logs/DiagnosticReports | grep -i tomocco
+          sudo killall tccd; sleep 1
+          swiftc cc.swift -o cc && swiftc click.swift -o click
+          ./cc 32 > windows.txt & W=$!
+          sleep 3
+          # the Control Center icon, as seen in earlier pictures of this machine
+          ./click 1733 15; sleep 3; screencapture -x 1-open.png
+          ./click 700 500; sleep 3; screencapture -x 2-closed.png
+          ./click 1733 15; sleep 3; screencapture -x 3-open.png
+          ./click 1733 15; sleep 3; screencapture -x 4-toggled.png
+          ./click 1733 15; sleep 3; ./click 1500 900; sleep 2; screencapture -x 5.png
+          wait $W; cat windows.txt
       - if: always()
         run: |
-          mkdir pub; cp log.txt applog.txt sample-launch.txt pub/ 2>/dev/null || cp log.txt pub/ && cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
+          mkdir pub; cp log.txt *.png pub/; cd pub && git init -q -b lab-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm lab
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lab-output-${{ matrix.os }}
