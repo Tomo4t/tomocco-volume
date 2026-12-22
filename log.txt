@@ -1,0 +1,10 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+/Users/runner/work/_temp/9ad94117-73ea-4289-a5c5-ce22206af8da.sh: line 24: 16399 Terminated: 15          ./real/run > glass.txt 2>&1
+/Users/runner/work/_temp/9ad94117-73ea-4289-a5c5-ce22206af8da.sh: line 26: 16970 Terminated: 15          ./real/run photo > /dev/null 2>&1
+first [0.8, 0.124, 1.25] 1 key false
+1s [0.8, 0.124, 1.25] 1 key false
+before key [0.8, 0.124, 1.25] 1 key false
+after key [0.8, 0.124, 1.25] 1 key true
+/Users/runner/work/_temp/9ad94117-73ea-4289-a5c5-ce22206af8da.sh: line 29: 17266 Terminated: 15          ./real/run photo loop > /dev/null 2>&1
