@@ -96,7 +96,16 @@ struct AppIcon: View {
         }
         .animation(.smooth(duration: 0.25), value: loaded == nil)
         .task(id: key) {
-            loaded = await AppIconLoader.load(key, pid: pid, bundleID: bundleID)
+            loaded = AppIconLoader.cached(key)
+            guard loaded == nil else { return }
+            let standIn = Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled, let icon = await AppIconLoader.fileIcon(pid: pid, bundleID: bundleID) else { return }
+                if loaded == nil { loaded = icon }
+            }
+            let icon = await AppIconLoader.systemIcon(key, pid: pid, bundleID: bundleID)
+            standIn.cancel()
+            if let icon { loaded = icon }
         }
     }
 }

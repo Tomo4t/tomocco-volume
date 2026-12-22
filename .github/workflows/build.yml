@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, tomocco]
+    branches: [main]
     paths-ignore: ['**.md']
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       matrix:
         os: [macos-26, macos-26-intel, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -48,7 +48,7 @@ jobs:
             "$APP" --demo "$1" --look "$2" > "out/$1-$2.log" 2>&1 &
             PID=$!
             # The build server hands out app icons very slowly the first time.
-            [ "$shot" = "plain dark" ] && sleep 60
+            [ "$shot" = "plain dark" ] && sleep 20
             sleep 10
             screencapture -x "out/$1-$2.png" || true
             kill $PID || true
@@ -65,7 +65,6 @@ jobs:
           sw_vers > out/system.txt; system_profiler SPAudioDataType >> out/system.txt
 
       - name: Build the app
-        if: always()
         run: |
           set -o pipefail
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = ${{ github.run_number }}/g" FineTune.xcodeproj/project.pbxproj
@@ -75,6 +74,17 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | tee out/codesign.txt
           lipo -info "$APP/Contents/MacOS/Tomocco Volume" | tee -a out/codesign.txt
           ditto -c -k --keepParent "$APP" "out/Tomocco-Volume.zip"
+
+      # One release per version, made by whichever Mac pool finishes first.
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p' FineTune.xcodeproj/project.pbxproj | head -1)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V is already out"; exit 0; fi
+          git log -1 --pretty=%B > notes.txt
+          gh release create "v$V" out/Tomocco-Volume.zip --target "$GITHUB_SHA" --title "Tomocco Volume $V" --notes-file notes.txt || gh release view "v$V"
 
       - uses: actions/upload-artifact@v4
         if: always()
