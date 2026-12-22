@@ -223,6 +223,7 @@ struct AppSettingsDefaultTests {
         let settings = AppSettings()
         #expect(settings.launchAtLogin == false)
         #expect(settings.menuBarIconStyle == .default)
+        #expect(!settings.showsMenuBarIcon)
         #expect(settings.defaultNewAppVolume == 1.0)
         #expect(settings.lockInputDevice == true)
         #expect(settings.showDeviceDisconnectAlerts == true)

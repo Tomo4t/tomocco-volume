@@ -78,6 +78,7 @@ enum DemoMode {
         guard scene != nil, let screen = NSScreen.main else { return }
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = NSHostingView(rootView: DemoBackdrop(isLight: isLight))
+        window.ignoresMouseEvents = true
         window.orderFrontRegardless()
         backdrop = window
         if waitsForControlCenter { return }

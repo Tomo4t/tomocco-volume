@@ -13,12 +13,14 @@ struct PanelSlider: View {
     let isDimmed: Bool
     let onChange: (Double) -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var held: Double?
     @State private var isDragging = false
     @State private var isHovered = false
     @State private var releaseTask: Task<Void, Never>?
 
     private static let knobWidth: CGFloat = 20
+    private var ink: Color { colorScheme == .dark ? .white : .black.opacity(0.8) }
 
     private var binding: Binding<Double> {
         Binding(
@@ -39,8 +41,9 @@ struct PanelSlider: View {
             // Without the knob the bar runs edge to edge; with it, it ends under the knob's middle.
             let end = showsKnob ? Self.knobWidth / 2 + shown * (width - Self.knobWidth) : shown * width
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.22)).frame(height: 4)
-                Capsule().fill(.primary).frame(width: shown > 0.001 ? max(4, end) : 0, height: 4)
+                // Plain colours: on glass, `.primary` is mixed with what is behind and turns grey.
+                Capsule().fill(ink.opacity(0.22)).frame(height: 4)
+                Capsule().fill(ink).frame(width: shown > 0.001 ? max(4, end) : 0, height: 4)
                 Slider(value: binding, in: 0...1) {
                     Text(label)
                 } onEditingChanged: { editing in
@@ -53,8 +56,7 @@ struct PanelSlider: View {
                 }
                 .labelsHidden()
                 .tint(.clear)
-                // Fully transparent views get no clicks.
-                .opacity(showsKnob ? 1 : 0.011)
+                .opacity(showsKnob ? 1 : 0)
             }
             .frame(maxHeight: .infinity)
         }

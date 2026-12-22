@@ -8,7 +8,8 @@ import AppKit
 /// permission: mouse clicks (not keys) in other apps, and the owner, frame and opacity of windows.
 @MainActor
 final class ControlCenterWatcher {
-    var onOpen: ((NSScreen) -> Void)?
+    /// Called with the screen and the height of its menu bar.
+    var onOpen: ((NSScreen, CGFloat) -> Void)?
     var onClose: (() -> Void)?
 
     /// Where Control Center's own tiles are, measured on macOS 26.
@@ -20,6 +21,15 @@ final class ControlCenterWatcher {
     static let privacyLabelHeight: CGFloat = 28
 
     private static let statusItemLayer = 25
+
+    /// Off in demo mode, so the build server tests the harder case of not having the permission.
+    private static var canSeeNames: Bool {
+        #if DEBUG
+        DemoMode.scene == nil
+        #else
+        true
+        #endif
+    }
 
     private struct Window {
         let frame: CGRect
@@ -48,7 +58,7 @@ final class ControlCenterWatcher {
         guard watch == nil,
               let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }),
               point.y > screen.frame.maxY - 44,
-              isControlCenterIcon(at: point, on: screen) else { return }
+              let menuBarHeight = menuBarHeight(ifControlCenterIconAt: point, on: screen) else { return }
 
         watch = Task { @MainActor [weak self] in
             defer { self?.watch = nil }
@@ -61,19 +71,15 @@ final class ControlCenterWatcher {
             }
             guard let first = panel, let self else { return }
             self.isOpen = true
-            self.onOpen?(screen)
-            #if DEBUG
-            if DemoMode.scene != nil {
-                for window in self.windows() { print("open:", window) }
-                fflush(stdout)
-            }
-            #endif
+            self.onOpen?(screen, menuBarHeight)
 
+            var brightest = first.alpha
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(30))
-                // Fading out, gone, or grown into its editing view.
-                guard let now = self.openPanel(), now.alpha > 0.98,
+                // Gone, fading out, or grown into its editing view.
+                guard let now = self.openPanel(), now.alpha > brightest - 0.03,
                       now.frame.height < first.frame.height + 250, now.frame.width < first.frame.width + 250 else { break }
+                brightest = max(brightest, now.alpha)
             }
             self.isOpen = false
             self.onClose?()
@@ -81,7 +87,7 @@ final class ControlCenterWatcher {
     }
 
     /// Control Center's icon is always the one left of the clock, which is always last.
-    private func isControlCenterIcon(at point: NSPoint, on screen: NSScreen) -> Bool {
+    private func menuBarHeight(ifControlCenterIconAt point: NSPoint, on screen: NSScreen) -> CGFloat? {
         // Window lists count from the top of the main screen, AppKit from its bottom.
         let mainTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
         let flipped = CGPoint(x: point.x, y: mainTop - point.y)
@@ -89,15 +95,14 @@ final class ControlCenterWatcher {
         let items = windows()
             .filter { $0.layer == Self.statusItemLayer && menuBar.contains($0.frame) }
             .sorted { $0.frame.minX < $1.frame.minX }
-        if let named = items.first(where: { $0.name?.hasPrefix("BentoBox") == true }) {
-            return named.frame.insetBy(dx: -2, dy: -8).contains(flipped)
-        }
-        guard items.count >= 2 else { return false }
-        return items[items.count - 2].frame.insetBy(dx: -2, dy: -8).contains(flipped)
+        // Names are only visible with screen recording permission, so the position has to do as well.
+        guard let icon = items.first(where: { $0.name?.hasPrefix("BentoBox") == true }) ?? items.dropLast().last,
+              icon.frame.insetBy(dx: -2, dy: -8).contains(flipped) else { return nil }
+        return icon.frame.maxY - (mainTop - screen.frame.maxY)
     }
 
     private func openPanel() -> Window? {
-        windows().first { $0.layer != Self.statusItemLayer && $0.alpha > 0.05 && $0.frame.width > 500 && $0.frame.height > 400 }
+        windows().first { $0.layer != Self.statusItemLayer && $0.alpha > 0.05 && (500...950).contains($0.frame.width) && $0.frame.height > 400 }
     }
 
     /// On-screen windows of the Control Center process, which also hosts the menu bar's icons.
@@ -113,7 +118,7 @@ final class ControlCenterWatcher {
                 frame: frame,
                 layer: info[kCGWindowLayer as String] as? Int ?? 0,
                 alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
-                name: info[kCGWindowName as String] as? String
+                name: Self.canSeeNames ? info[kCGWindowName as String] as? String : nil
             )
         }
     }

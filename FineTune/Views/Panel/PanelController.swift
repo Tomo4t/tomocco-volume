@@ -59,7 +59,9 @@ final class PanelController: NSObject, MenuBarPopupControlling {
             return self.handleMouseDown(event) ? nil : event
         }
 
-        controlCenter.onOpen = { [weak self] screen in self?.open(.besideControlCenter(screen)) }
+        controlCenter.onOpen = { [weak self] screen, menuBarHeight in
+            self?.open(.besideControlCenter(screen, menuBarHeight: menuBarHeight))
+        }
         controlCenter.onClose = { [weak self] in
             guard let self, self.model.isBesideControlCenter, !self.isKeptOpen else { return }
             self.close()
@@ -123,7 +125,7 @@ final class PanelController: NSObject, MenuBarPopupControlling {
             }
             return true
         }
-        if window === settingsWindow { close() }
+        close()
         return false
     }
 
@@ -134,7 +136,7 @@ final class PanelController: NSObject, MenuBarPopupControlling {
         /// The top right corner, right where Control Center has its tiles.
         case corner(NSScreen)
         /// One more column to the left of Control Center's own.
-        case besideControlCenter(NSScreen)
+        case besideControlCenter(NSScreen, menuBarHeight: CGFloat)
     }
 
     private func open(_ placement: Placement) {
@@ -166,10 +168,10 @@ final class PanelController: NSObject, MenuBarPopupControlling {
             top = screen.visibleFrame.maxY - ControlCenterWatcher.topInset
             bottom = screen.visibleFrame.minY
             model.anchor = .topTrailing
-        case .besideControlCenter(let screen):
+        case .besideControlCenter(let screen, let menuBarHeight):
             isBeside = true
             x = Self.columnX(1, on: screen)
-            top = screen.visibleFrame.maxY - ControlCenterWatcher.topInset
+            top = screen.frame.maxY - menuBarHeight - ControlCenterWatcher.topInset
                 - (Self.isPrivacyLabelShown ? ControlCenterWatcher.privacyLabelHeight : 0)
             bottom = screen.visibleFrame.minY
             model.anchor = .topTrailing
