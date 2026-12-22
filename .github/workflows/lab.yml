@@ -60,7 +60,10 @@ jobs:
           ./lab record "2: at 100%"
           T0=$(date +%s); open "finetune://set-volumes?app=com.lab.tone&volume=50"
           until_state "3: moved to 50%" 1
-          ./lab record "3: at 50%"
+          ./lab share 40 & SH=$!
+          for i in $(seq 1 14); do ./lab speaker "3: at 50%, sharing"; done
+          wait $SH
+          for i in 1 2 3; do ./lab speaker "3: at 50%, share over"; done
           run '{"version":12,"appVolumes":{"com.lab.tone":0.25},"appSettings":{"fullVolumeWhileSharing":true}}'
           until_state "4: relaunched with full volume while sharing" 1
           ./lab record "4: full volume while sharing"

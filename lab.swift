@@ -107,5 +107,20 @@ case "speaker": // speaker <label>: what actually reaches the output device
     let ours = processes().filter { str($0, kAudioProcessPropertyBundleID) == "com.tomocco.volume" }.map { "running=\(u32($0, kAudioProcessPropertyIsRunning)) out=\(u32($0, kAudioProcessPropertyIsRunningOutput))" }
     print("SPEAKER \(args[2]): tone=\(level(y, 1000, 48000)) samples=\(y.count) | Tomocco Volume \(ours)"); exit(0)
 
+case "share": // share <seconds>: keep a screen share with sound running
+    Task {
+        do {
+            let c = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            let cfg = SCStreamConfiguration(); cfg.capturesAudio = true; cfg.sampleRate = 48000; cfg.channelCount = 2; cfg.width = 640; cfg.height = 400
+            let r = Recorder(), s = SCStream(filter: SCContentFilter(display: c.displays[0], excludingApplications: [], exceptingWindows: []), configuration: cfg, delegate: r)
+            try s.addStreamOutput(r, type: .screen, sampleHandlerQueue: r.q); try s.addStreamOutput(r, type: .audio, sampleHandlerQueue: r.q)
+            try await s.startCapture(); print("share started")
+            for i in 0..<(Int(args[2])! / 2) { r.q.sync { r.left = [] }; try await Task.sleep(for: .seconds(2)); let x = r.q.sync { r.left }; print("   friends \(i * 2)s: \(level(x, 1000, 48000)) (\(x.count))") }
+            try await s.stopCapture(); print("share ended")
+        } catch { print("share failed: \(error)") }
+        exit(0)
+    }
+    RunLoop.main.run()
+
 default: signals(args[1])
 }
