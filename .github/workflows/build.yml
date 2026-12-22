@@ -43,15 +43,19 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
-          for shot in "plain dark" "sharing dark" "sharing light" "plain light" "many dark" "empty dark" "permission light"; do
+          for shot in "plain dark regular" "plain dark clear" "plain light regular" "plain light clear" "sharing dark clear" "sharing light regular" "many dark clear" "empty dark clear" "permission light clear"; do
             set -- $shot
-            "$APP" --demo "$1" --look "$2" > "out/$1-$2.log" 2>&1 &
+            "$APP" --demo "$1" --look "$2" --glass "$3" > "out/$1-$2-$3.log" 2>&1 &
             PID=$!
-            sleep 5
-            screencapture -x "out/$1-$2.png" || true
+            sleep 7
+            screencapture -x "out/$1-$2-$3.png" || true
             kill $PID || true
             sleep 1
           done
+          for f in out/*.png; do sips -c 760 900 --cropOffset 0 1020 "$f" >/dev/null || true; done
+          sleep 3
+          cp ~/Library/Logs/DiagnosticReports/*Tomocco* out/ 2>/dev/null || true
+          for f in out/*.ips; do mv "$f" "$(echo "$f" | tr ' ' '_').txt" 2>/dev/null || true; done
           "$APP" --demo plain --look dark > /dev/null 2>&1 &
           PID=$!
           screencapture -x -v -V 5 out/open.mov || true

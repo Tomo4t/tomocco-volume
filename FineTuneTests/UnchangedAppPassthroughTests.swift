@@ -66,6 +66,17 @@ private func makeEngine(bundleID: String) -> TestSetup {
     return TestSetup(engine: engine, settings: settings, app: app, taps: taps, processes: processes)
 }
 
+/// The hand-back is delayed on purpose, and the test run keeps the main thread busy, so wait for
+/// it instead of guessing how long it takes.
+@MainActor
+private func eventually(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(100))
+    }
+    return condition()
+}
+
 @Suite("Unchanged apps stay on macOS audio")
 @MainActor
 struct UnchangedAppPassthroughTests {
@@ -112,8 +123,7 @@ struct UnchangedAppPassthroughTests {
         #expect(it.taps.made.count == 1)
 
         it.processes.isScreenSoundCaptured = true
-        try await Task.sleep(for: .milliseconds(1200))
-        #expect(it.taps.made.last?.events.last == .invalidate)
+        #expect(await eventually { it.taps.made.last?.events.last == .invalidate })
         #expect(!it.engine.isDoubledInScreenShare(it.app))
 
         it.processes.isScreenSoundCaptured = false
@@ -130,6 +140,7 @@ struct UnchangedAppPassthroughTests {
         try await Task.sleep(for: .milliseconds(900))
         #expect(it.taps.made.count == 1)
         #expect(it.taps.made.last?.events.contains(.invalidate) == false)
+        withExtendedLifetime(it.engine) {}
     }
 
     @Test("Loudness settings still reach ordinary apps, but not call apps")
@@ -164,8 +175,8 @@ struct UnchangedAppPassthroughTests {
         #expect(abs(tap.volume - 0.25) < 1e-6)
 
         discord.engine.setVolume(for: discord.app, to: 1.0)
-        try await Task.sleep(for: .milliseconds(1200))
-        #expect(tap.events.last == .invalidate)
+        #expect(await eventually { tap.events.last == .invalidate })
+        withExtendedLifetime(discord.engine) {}
     }
 
     @Test("Muting Discord works even though it had no tap")

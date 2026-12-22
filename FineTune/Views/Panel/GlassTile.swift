@@ -9,7 +9,11 @@ struct GlassTile: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
+            #if DEBUG
+            content.glassEffect(DemoMode.usesClearGlass ? .clear : .regular, in: shape)
+            #else
             content.glassEffect(.regular, in: shape)
+            #endif
         } else {
             content
                 .background(VisualEffectBackground(material: .hudWindow).clipShape(shape))
