@@ -155,7 +155,7 @@ private struct AppsTile: View {
                     case .active(let app):
                         ActiveAppRow(app: app, audioEngine: audioEngine)
                     case .pinnedInactive(let info):
-                        IdleAppRow(info: info, icon: item.icon, audioEngine: audioEngine)
+                        IdleAppRow(info: info, audioEngine: audioEngine)
                     }
                 }
                 .transition(.opacity)
@@ -181,7 +181,7 @@ private struct ActiveAppRow: View {
                 audioEngine.setVolume(for: app, to: VolumeMapping.sliderToGain(fraction))
             },
             onToggleMute: { audioEngine.setMute(for: app, to: !isMuted) },
-            icon: { AppIcon(image: app.icon, isMuted: isMuted) }
+            icon: { AppIcon(key: app.persistenceIdentifier, pid: app.id, bundleID: app.bundleID, isMuted: isMuted) }
         )
         .contextMenu { AppMenu(app: app, audioEngine: audioEngine) }
     }
@@ -219,7 +219,6 @@ private struct SharingSwitch: View {
 /// An app the person chose to keep in the list while it is silent.
 private struct IdleAppRow: View {
     let info: PinnedAppInfo
-    let icon: NSImage
     let audioEngine: AudioEngine
 
     var body: some View {
@@ -234,7 +233,7 @@ private struct IdleAppRow: View {
                 audioEngine.setVolumeForInactive(identifier: id, to: VolumeMapping.sliderToGain(fraction))
             },
             onToggleMute: { audioEngine.setMuteForInactive(identifier: id, to: !isMuted) },
-            icon: { AppIcon(image: icon, isMuted: isMuted) }
+            icon: { AppIcon(key: id, bundleID: info.bundleID, isMuted: isMuted) }
         )
         .opacity(0.6)
         .contextMenu {

@@ -99,7 +99,7 @@ private final class DemoProcessMonitor: AudioProcessMonitoring {
     func start() {
         activeApps = names.enumerated().map { index, app in
             AudioApp(id: pid_t(90_000 + index), processObjectIDs: [], name: app.0,
-                     icon: DisplayableApp.loadIcon(bundleID: app.1), bundleID: app.1)
+                     icon: NSImage(), bundleID: app.1)
         }
         onAppsChanged?(activeApps)
     }

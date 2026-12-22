@@ -63,22 +63,41 @@ struct PressableIconStyle: ButtonStyle {
 
 /// An app's own icon, greyed out with a small slash while it is muted.
 struct AppIcon: View {
-    let image: NSImage
+    /// Identifies the app for the icon cache.
+    let key: String
+    var pid: pid_t?
+    let bundleID: String?
     let isMuted: Bool
 
+    @State private var loaded: NSImage?
+
     var body: some View {
-        Image(nsImage: image)
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
-            .grayscale(isMuted ? 1 : 0)
-            .opacity(isMuted ? 0.45 : 1)
-            .overlay {
-                Image(systemName: "speaker.slash.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .opacity(isMuted ? 1 : 0)
+        let image = loaded ?? AppIconLoader.cached(key)
+        ZStack {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .transition(.opacity)
+            } else {
+                Image(systemName: "app.dashed")
+                    .font(.system(size: 26, weight: .light))
+                    .foregroundStyle(.secondary)
             }
+        }
+        .grayscale(isMuted ? 1 : 0)
+        .opacity(isMuted ? 0.45 : 1)
+        .overlay {
+            Image(systemName: "speaker.slash.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .opacity(isMuted ? 1 : 0)
+        }
+        .animation(.smooth(duration: 0.25), value: loaded == nil)
+        .task(id: key) {
+            loaded = await AppIconLoader.load(key, pid: pid, bundleID: bundleID)
+        }
     }
 }
 

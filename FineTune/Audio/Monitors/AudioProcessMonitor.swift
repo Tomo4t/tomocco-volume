@@ -242,9 +242,9 @@ final class AudioProcessMonitor: AudioProcessMonitoring {
                 let name = resolvedApp?.localizedName
                     ?? objectID.readProcessBundleID()?.components(separatedBy: ".").last
                     ?? "Unknown"
-                let icon = resolvedApp?.icon
-                    ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil)
-                    ?? NSImage()
+                // Only a placeholder. Asking macOS for the real icon can block for a long time, and
+                // nobody's volume should wait for a picture. `AppIconLoader` fetches it for the panel.
+                let icon = NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil) ?? NSImage()
                 let bundleID = resolvedApp?.bundleIdentifier ?? objectID.readProcessBundleID()
 
                 // Skip system daemons (siri, coreaudio, etc.) - they shouldn't appear in the apps list
