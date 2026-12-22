@@ -1,5 +1,6 @@
 // FineTune/Views/Panel/PanelController.swift
 import AppKit
+import CoreAudio
 import SwiftUI
 
 /// Borderless panel that can take keyboard focus without activating the app, so opening it
