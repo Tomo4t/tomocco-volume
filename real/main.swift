@@ -42,7 +42,7 @@ struct Tile: View {
     let title: String, value: CGFloat
     var body: some View {
         VStack(alignment: .leading, spacing: 4.5) {
-            HStack { Text(title).font(.system(size: 13, weight: .semibold)); Spacer(); Text("\(Int(value * 100))%").font(.system(size: 12)).foregroundStyle(.secondary) }
+            HStack { Text(title).font(.system(size: 13, weight: .semibold)); Spacer(); Text("\(Int(value * 100))%").font(.system(size: 12)).smallTileText() }
             HStack(spacing: 9) { Image(systemName: "speaker.wave.3.fill").font(.system(size: 13)).frame(width: 22, height: 22)
                 Capsule().fill(.white.opacity(0.22)).frame(height: 4).overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 229 * value, height: 4) } }
         }
