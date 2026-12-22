@@ -69,6 +69,9 @@ jobs:
           done
           sudo killall tccd; sleep 1
           swiftc .github/scripts/mouse.swift -o mouse
+          # A click on the desktop moves all windows aside, which gets in the way until the end.
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall WindowManager; sleep 2
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
           "$APP" --demo plain --look dark --control-center > out/cc.log 2>&1 &
           PID=$!
@@ -84,6 +87,11 @@ jobs:
           ./mouse 700 500; sleep 1
           screencapture -x -v -V 7 out/cc.mov & R=$!
           sleep 3; ./mouse $ICON; sleep 2; ./mouse 700 500; wait $R || true
+          ./mouse $ICON; sleep 2; ./mouse right 1450 60; sleep 2; shot 7-menu
+          ./mouse 700 500; sleep 1; ./mouse 700 500; sleep 1
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool true
+          killall WindowManager; sleep 2
+          ./mouse 700 500; sleep 2; ./mouse $ICON; sleep 2; shot 8-desktop-revealed
           kill $PID || true
 
       - name: Build the app

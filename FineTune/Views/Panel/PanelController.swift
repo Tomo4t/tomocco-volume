@@ -246,7 +246,9 @@ final class PanelController: NSObject, MenuBarPopupControlling {
             defer: false
         )
         panel.level = .popUpMenu
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        // Stationary, like Control Center, so it also shows while the windows are moved aside to
+        // reveal the desktop.
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
