@@ -1,0 +1,5 @@
+1334:Command CompileAssetCatalogVariant failed with a nonzero exit code
+1968:Testing failed:
+1969:	Command CompileAssetCatalogVariant failed with a nonzero exit code
+1970:	Testing cancelled because the build failed.
+1975:The following build commands failed:

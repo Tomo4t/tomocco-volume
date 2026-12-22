@@ -1,0 +1,60 @@
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/AutoEQSearchPanel.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/BoostChevrons.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/ClickOutsideCoordinator.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/DeviceBadge.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/DeviceIconPicker.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/DevicePicker.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/DropdownMenu.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/EditablePercentage.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/EQPresetPicker.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftCompile normal arm64 /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Views/Components/ExpandableGlassRow.swift (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    
+
+SwiftMergeGeneratedHeaders /Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Intermediates.noindex/FineTune.build/Debug/FineTune.build/DerivedSources/FineTune-Swift.h /Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Intermediates.noindex/FineTune.build/Debug/FineTune.build/Objects-normal/arm64/FineTune-Swift.h (in target 'FineTune' from project 'FineTune')
+    cd /Users/runner/work/tomocco-volume/tomocco-volume
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Intermediates.noindex/FineTune.build/Debug/FineTune.build/Objects-normal/arm64/FineTune-Swift.h -o /Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Intermediates.noindex/FineTune.build/Debug/FineTune.build/DerivedSources/FineTune-Swift.h
+
+/Users/runner/work/tomocco-volume/tomocco-volume/FineTune.xcodeproj: warning: The Copy Bundle Resources build phase contains this target's Info.plist file '/Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Info.plist'. (in target 'FineTune' from project 'FineTune')
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/tomocco-volume/tomocco-volume/build/Logs/Test/Test-FineTune-2026.12.22_00-08-50-+0000.xcresult
+
+Testing failed:
+	Command CompileAssetCatalogVariant failed with a nonzero exit code
+	Testing cancelled because the build failed.
+
+** TEST FAILED **
+
+
+The following build commands failed:
+	CompileAssetCatalogVariant thinned /Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Debug/Tomocco\ Volume.app/Contents/Resources /Users/runner/work/tomocco-volume/tomocco-volume/FineTune/Assets.xcassets /Users/runner/work/tomocco-volume/tomocco-volume/fineTuneIcon.icon (in target 'FineTune' from project 'FineTune')
+	Testing project FineTune with scheme FineTune
+(2 failures)
