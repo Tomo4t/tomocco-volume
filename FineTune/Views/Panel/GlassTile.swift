@@ -24,14 +24,23 @@ struct GlassTile: ViewModifier {
 }
 
 extension View {
-    /// White on glass, in light mode too, in the two strengths Control Center uses for text.
+    /// White on glass, in light mode too, like Control Center.
     @ViewBuilder
     func controlCenterColors() -> some View {
         if #available(macOS 26.0, *) {
-            foregroundStyle(Color.white, Color.white.opacity(0.75))
-                .environment(\.colorScheme, .dark)
+            foregroundStyle(Color.white).environment(\.colorScheme, .dark)
         } else {
             self
+        }
+    }
+
+    /// The smaller text on a tile. Brighter than macOS's usual grey, which is hard to read on glass.
+    @ViewBuilder
+    func smallTileText() -> some View {
+        if #available(macOS 26.0, *) {
+            foregroundStyle(Color.white.opacity(0.82))
+        } else {
+            foregroundStyle(.secondary)
         }
     }
 

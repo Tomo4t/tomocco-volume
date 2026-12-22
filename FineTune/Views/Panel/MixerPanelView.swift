@@ -211,7 +211,7 @@ private struct SharingSwitch: View {
                 ? "Your friends hear every app once. Your own volumes come back when you stop sharing."
                 : "Your friends hear turned-down apps twice. Turn this on to fix it. Apps get louder for you.")
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .smallTileText()
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -358,7 +358,7 @@ private struct PanelMessage: View {
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(.secondary)
+        .smallTileText()
     }
 }
 
@@ -369,7 +369,7 @@ private struct PermissionMessage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("To change each app's volume, macOS needs you to allow Screen & System Audio Recording.")
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .smallTileText()
                 .fixedSize(horizontal: false, vertical: true)
             Button(permission.status == .denied ? "Open System Settings" : "Allow…") {
                 if permission.status == .denied {

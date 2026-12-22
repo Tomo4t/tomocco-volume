@@ -24,7 +24,7 @@ struct MixerTile<Icon: View>: View {
                 Text(isMuted ? "Muted" : "\(Int((volume * 100).rounded()))%")
                     .font(.system(size: 12))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .smallTileText()
                     .contentTransition(.numericText())
             }
             HStack(spacing: 9) {
@@ -40,7 +40,7 @@ struct MixerTile<Icon: View>: View {
             if let note {
                 Text(note)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .smallTileText()
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }
