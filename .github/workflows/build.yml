@@ -43,12 +43,13 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
-          for shot in "plain dark regular" "plain dark clear" "plain light regular" "plain light clear" "sharing dark clear" "sharing light regular" "many dark clear" "empty dark clear" "permission light clear"; do
+          for shot in "plain dark clear" "plain light clear" "plain light regular" "sharing dark clear" "many dark clear" "permission dark clear"; do
             set -- $shot
             "$APP" --demo "$1" --look "$2" --glass "$3" > "out/$1-$2-$3.log" 2>&1 &
             PID=$!
             sleep 7
             screencapture -x "out/$1-$2-$3.png" || true
+            [ "$shot" = "plain dark clear" ] && sample $PID 2 -file out/sample.txt > /dev/null 2>&1 || true
             kill $PID || true
             sleep 1
           done

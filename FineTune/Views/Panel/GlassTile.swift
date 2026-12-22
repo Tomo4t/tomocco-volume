@@ -10,9 +10,9 @@ struct GlassTile: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
             #if DEBUG
-            content.glassEffect(DemoMode.usesClearGlass ? .clear : .regular, in: shape)
+            content.glassEffect(DemoMode.usesRegularGlass ? .regular : .clear, in: shape)
             #else
-            content.glassEffect(.regular, in: shape)
+            content.glassEffect(.clear, in: shape)
             #endif
         } else {
             content

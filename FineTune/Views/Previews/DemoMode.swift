@@ -14,7 +14,7 @@ enum DemoMode {
 
     static let scene: Scene? = argument("--demo").map { Scene(rawValue: $0) ?? .plain }
     private static let isLight = argument("--look") == "light"
-    static let usesClearGlass = argument("--glass") == "clear"
+    static let usesRegularGlass = argument("--glass") == "regular"
     private static var backdrop: NSWindow?
 
     private static func argument(_ name: String) -> String? {
@@ -36,23 +36,22 @@ enum DemoMode {
         app.mediaKeyControlEnabled = false
         settings.updateAppSettings(app)
 
-        let monitor = DemoProcessMonitor(apps: scene == .empty ? [] : apps(for: scene), isShared: scene == .sharing)
-        let engine = AudioEngine(
+        // Saved beforehand and picked up when the apps appear, the same way the real app works.
+        for (name, bundleID) in names(for: scene) {
+            settings.setVolume(for: bundleID, to: VolumeMapping.sliderToGain(level(of: name, in: scene)))
+            settings.setMute(for: bundleID, to: name == "Podcasts")
+        }
+        return AudioEngine(
             permission: permission,
             settingsManager: settings,
             autoEQProfileManager: autoEQ,
-            processMonitor: monitor,
+            processMonitor: DemoProcessMonitor(names: names(for: scene), isShared: scene == .sharing),
             tapFactory: { app, uids, _ in DemoTap(app: app, deviceUIDs: uids) }
         )
-        for app in monitor.activeApps {
-            engine.setMute(for: app, to: app.name == "Podcasts")
-            engine.setVolume(for: app, to: VolumeMapping.sliderToGain(level(of: app, in: scene)))
-        }
-        return engine
     }
 
-    private static func level(of app: AudioApp, in scene: Scene) -> Double {
-        switch app.name {
+    private static func level(of name: String, in scene: Scene) -> Double {
+        switch name {
         case "Music": 0.45
         case "Safari": 0.8
         case "Discord": scene == .sharing ? 0.6 : 1
@@ -61,18 +60,16 @@ enum DemoMode {
         }
     }
 
-    private static func apps(for scene: Scene) -> [AudioApp] {
-        var names: [(String, String)] = [
+    private static func names(for scene: Scene) -> [(String, String)] {
+        if scene == .empty { return [] }
+        var names = [
             ("Music", "com.apple.Music"), ("Safari", "com.apple.Safari"),
             ("Discord", "com.hnc.Discord"), ("Podcasts", "com.apple.podcasts"),
         ]
         if scene == .many {
             names += (1...14).map { ("App number \($0) with a rather long name", "com.example.app\($0)") }
         }
-        return names.enumerated().map { index, app in
-            AudioApp(id: pid_t(90_000 + index), processObjectIDs: [], name: app.0,
-                     icon: DisplayableApp.loadIcon(bundleID: app.1), bundleID: app.1)
-        }
+        return names
     }
 
     static func openPanelIfRequested(_ controller: PanelController) {
@@ -88,15 +85,25 @@ enum DemoMode {
 @Observable
 @MainActor
 private final class DemoProcessMonitor: AudioProcessMonitoring {
-    private(set) var activeApps: [AudioApp]
+    private(set) var activeApps: [AudioApp] = []
     var onAppsChanged: (([AudioApp]) -> Void)?
     let isScreenSoundCaptured: Bool
     var onScreenSoundCaptureChanged: (() -> Void)?
-    init(apps: [AudioApp], isShared: Bool) {
-        activeApps = apps
+    private let names: [(String, String)]
+
+    init(names: [(String, String)], isShared: Bool) {
+        self.names = names
         isScreenSoundCaptured = isShared
     }
-    func start() {}
+
+    func start() {
+        activeApps = names.enumerated().map { index, app in
+            AudioApp(id: pid_t(90_000 + index), processObjectIDs: [], name: app.0,
+                     icon: DisplayableApp.loadIcon(bundleID: app.1), bundleID: app.1)
+        }
+        onAppsChanged?(activeApps)
+    }
+
     func stop() {}
 }
 
