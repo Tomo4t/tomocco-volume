@@ -2,8 +2,9 @@
 import AppKit
 import SwiftUI
 
-/// One line of the mixer: icon (click to mute), name, percentage and slider.
-struct MixerRow<Icon: View>: View {
+/// One tile of the mixer, built like Display and Sound in Control Center: name on top, below it
+/// the icon (click to mute) and the slider.
+struct MixerTile<Icon: View>: View {
     let title: String
     let volume: Double
     let isMuted: Bool
@@ -13,42 +14,52 @@ struct MixerRow<Icon: View>: View {
     @ViewBuilder let icon: Icon
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button(action: onToggleMute) {
-                icon.frame(width: 34, height: 34)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 4)
+                Text(isMuted ? "Muted" : "\(Int((volume * 100).rounded()))%")
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
             }
-            .buttonStyle(PressableIconStyle())
-            .accessibilityLabel(isMuted ? "Unmute \(title)" : "Mute \(title)")
-            .help(isMuted ? "Unmute" : "Mute")
-
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Text(isMuted ? "Muted" : "\(Int((volume * 100).rounded()))%")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
+            HStack(spacing: 9) {
+                Button(action: onToggleMute) {
+                    icon.frame(width: 22, height: 22)
                 }
-                .font(.system(size: 13))
+                .buttonStyle(PressableIconStyle())
+                .accessibilityLabel(isMuted ? "Unmute \(title)" : "Mute \(title)")
+                .help(isMuted ? "Unmute" : "Mute")
 
                 PanelSlider(label: "\(title) volume", value: volume, isDimmed: isMuted, onChange: onVolumeChange)
-
-                if let note {
-                    Text(note)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
-                }
+            }
+            if let note {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
             }
         }
-        .padding(.vertical, 5)
-        .contentShape(Rectangle())
+        .panelTile()
         .animation(.smooth(duration: 0.28), value: isMuted)
         .animation(.smooth(duration: 0.28), value: note)
+    }
+}
+
+extension View {
+    /// Padding, size and glass of one tile. The same height as a slider tile in Control Center.
+    func panelTile() -> some View {
+        self
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .contentShape(Rectangle())
+            .glassTile()
     }
 }
 
@@ -82,7 +93,7 @@ struct AppIcon: View {
                     .transition(.opacity)
             } else {
                 Image(systemName: "app.dashed")
-                    .font(.system(size: 26, weight: .light))
+                    .font(.system(size: 18, weight: .light))
                     .foregroundStyle(.secondary)
             }
         }
@@ -90,7 +101,7 @@ struct AppIcon: View {
         .opacity(isMuted ? 0.45 : 1)
         .overlay {
             Image(systemName: "speaker.slash.fill")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.primary)
                 .opacity(isMuted ? 1 : 0)
         }
@@ -110,17 +121,16 @@ struct AppIcon: View {
     }
 }
 
-/// The round speaker button for the Mac's own volume.
+/// The speaker symbol for the Mac's own volume.
 struct SpeakerIcon: View {
     let volume: Double
     let isMuted: Bool
 
     var body: some View {
         Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: isMuted ? 1 : volume)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(isMuted ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(isMuted ? .secondary : .primary)
             .contentTransition(.symbolEffect(.replace))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Circle().fill(isMuted ? Color.primary.opacity(0.12) : Color.white))
     }
 }

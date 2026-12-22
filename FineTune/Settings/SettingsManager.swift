@@ -25,6 +25,7 @@ struct IgnoredAppInfo: Codable, Equatable {
 nonisolated struct AppSettings: Codable, Equatable {
     // General
     var launchAtLogin: Bool = false
+    var showsMenuBarIcon: Bool = false        // The panel opens with Control Center, so the icon is optional
     var menuBarIconStyle: MenuBarIconStyle = .default
 
     // Audio
@@ -69,6 +70,7 @@ nonisolated struct AppSettings: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? false
         menuBarIconStyle = try c.decodeIfPresent(MenuBarIconStyle.self, forKey: .menuBarIconStyle) ?? .default
         defaultNewAppVolume = try c.decodeIfPresent(Float.self, forKey: .defaultNewAppVolume) ?? 1.0
         lockInputDevice = try c.decodeIfPresent(Bool.self, forKey: .lockInputDevice) ?? true

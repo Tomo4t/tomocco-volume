@@ -119,7 +119,7 @@ final class MenuBarIconCoordinator: MediaKeyIconFlashing {
             return
         }
         guard retriesLeft > 0 else {
-            logger.error("Menu bar button not found after 20 tries (1s); icon will remain at FluidMenuBarExtra placeholder until next state change")
+            logger.info("No menu bar button to keep current")
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
@@ -133,6 +133,7 @@ final class MenuBarIconCoordinator: MediaKeyIconFlashing {
             _ = deviceVolumeMonitor.volumes[id]
             _ = deviceVolumeMonitor.muteStates[id]
             _ = settings.appSettings.menuBarIconStyle
+            _ = settings.appSettings.showsMenuBarIcon
             _ = settings.appSettings.hudStyle
             _ = settings.devicePriorityOrder
             // Deliberate dependency so the device-style icon refreshes when the user picks a new symbol; explicit because observation granularity is per stored property.
@@ -176,7 +177,8 @@ final class MenuBarIconCoordinator: MediaKeyIconFlashing {
     // MARK: - Button + image
 
     private func resolveButton() -> NSStatusBarButton? {
-        if let cached = cachedButton { return cached }
+        // The icon can be switched off and on again, which makes a new button.
+        if let cached = cachedButton, cached.window != nil { return cached }
         for window in NSApp.windows {
             guard let contentView = window.contentView else { continue }
             if let button = findStatusBarButton(in: contentView, matching: "FineTune") {

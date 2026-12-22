@@ -13,6 +13,8 @@ enum DemoMode {
     enum Scene: String { case plain, sharing, many, empty, permission }
 
     static let scene: Scene? = argument("--demo").map { Scene(rawValue: $0) ?? .plain }
+    /// Leaves opening the panel to a real click on Control Center.
+    private static let waitsForControlCenter = CommandLine.arguments.contains("--control-center")
     private static let isLight = argument("--look") == "light"
     private static var backdrop: NSWindow?
 
@@ -33,6 +35,7 @@ enum DemoMode {
         var app = settings.appSettings
         app.appearance = isLight ? .light : .dark
         app.mediaKeyControlEnabled = false
+        app.showsMenuBarIcon = argument("--icon") != nil
         settings.updateAppSettings(app)
 
         // Saved beforehand and picked up when the apps appear, the same way the real app works.
@@ -77,6 +80,7 @@ enum DemoMode {
         window.contentView = NSHostingView(rootView: DemoBackdrop(isLight: isLight))
         window.orderFrontRegardless()
         backdrop = window
+        if waitsForControlCenter { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { controller.open() }
     }
 }

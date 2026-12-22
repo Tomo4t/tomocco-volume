@@ -69,11 +69,25 @@ struct GeneralTab: View {
 
     private var menuBarSection: some View {
         SettingsSection("Menu Bar") {
-            SettingsRow(
-                "Icon Style",
-                description: "How Tomocco Volume appears in your menu bar"
-            ) {
-                IconStyleSegmentedControl(selection: $settings.appSettings.menuBarIconStyle)
+            if ControlCenterWatcher.isSupported {
+                SettingsRow(
+                    "Show Icon",
+                    description: "Tomocco Volume opens together with Control Center, so it does not need one"
+                ) {
+                    Toggle("", isOn: $settings.appSettings.showsMenuBarIcon)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .labelsHidden()
+                }
+            }
+            if settings.appSettings.showsMenuBarIcon || !ControlCenterWatcher.isSupported {
+                if ControlCenterWatcher.isSupported { SettingsRowDivider() }
+                SettingsRow(
+                    "Icon Style",
+                    description: "How Tomocco Volume appears in your menu bar"
+                ) {
+                    IconStyleSegmentedControl(selection: $settings.appSettings.menuBarIconStyle)
+                }
             }
         }
     }

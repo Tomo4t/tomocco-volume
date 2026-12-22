@@ -54,15 +54,37 @@ jobs:
             kill $PID || true
             sleep 1
           done
-          for f in out/*.png; do sips -c 760 900 --cropOffset 0 1020 "$f" >/dev/null || true; done
+          for f in out/plain-*.png out/sharing-*.png; do sips -c 760 900 --cropOffset 0 1020 "$f" >/dev/null || true; done
           sleep 3
           cp ~/Library/Logs/DiagnosticReports/*Tomocco* out/ 2>/dev/null || true
           for f in out/*.ips; do mv "$f" "$(echo "$f" | tr ' ' '_').txt" 2>/dev/null || true; done
-          "$APP" --demo plain --look dark > /dev/null 2>&1 &
-          PID=$!
-          screencapture -x -v -V 5 out/open.mov || true
-          kill $PID || true
           sw_vers > out/system.txt; system_profiler SPAudioDataType >> out/system.txt
+
+      - name: Open the real Control Center next to it
+        if: always() && startsWith(matrix.os, 'macos-26')
+        continue-on-error: true
+        run: |
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo python3 .github/scripts/allow-clicks.py "$db"
+          done
+          sudo killall tccd; sleep 1
+          swiftc .github/scripts/mouse.swift -o mouse
+          APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
+          "$APP" --demo plain --look dark --control-center > out/cc.log 2>&1 &
+          PID=$!
+          sleep 12
+          shot() { screencapture -x "out/cc-$1.png"; sips -c 760 1000 --cropOffset 0 920 "out/cc-$1.png" >/dev/null; }
+          ICON="1733 15"
+          ./mouse $ICON; sleep 2; shot 1-open
+          ./mouse 700 500; sleep 1; shot 2-clicked-away
+          ./mouse $ICON; sleep 2; ./mouse 1461 83 1560 83; sleep 1; shot 3-dragged
+          ./mouse 700 500; sleep 1; shot 4-clicked-away
+          ./mouse $ICON; sleep 2; ./mouse $ICON; sleep 1; shot 5-icon-again
+          ./mouse $ICON; sleep 2; ./mouse 1646 302; sleep 1; shot 6-used-control-center
+          ./mouse 700 500; sleep 1
+          screencapture -x -v -V 7 out/cc.mov & R=$!
+          sleep 3; ./mouse $ICON; sleep 2; ./mouse 700 500; wait $R || true
+          kill $PID || true
 
       - name: Build the app
         run: |

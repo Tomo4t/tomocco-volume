@@ -1,12 +1,12 @@
 # Tomocco Volume
 
-A volume slider for every app on your Mac, in Apple's Liquid Glass. It lives in the menu bar and drops down like Control Center.
+A volume slider for every app on your Mac, in Apple's Liquid Glass. Open Control Center and your apps are right next to it.
 
 It is a fork of [FineTune](https://github.com/ronitsingh10/FineTune) by Ronit Singh. The audio engine is his; the interface and the behaviour described below are new.
 
 ## Install
 
-Needs macOS 15.4 or later. The glass look needs macOS 26; older versions get a frosted panel.
+Needs macOS 15.4 or later. The glass look and opening with Control Center need macOS 26; older versions get a frosted panel and a menu bar icon.
 
 ```sh
 curl -L -o /tmp/tomocco-volume.zip https://github.com/Tomo4t/tomocco-volume/releases/latest/download/Tomocco-Volume.zip \
@@ -19,9 +19,10 @@ The app is not notarized by Apple. Downloaded with a browser instead of the comm
 
 ## Using it
 
-- Click the menu bar icon to open the panel, drag a slider, click an app's icon to mute it. Scrolling over a slider works too.
-- Right-click an app for boost, output device, equalizer, keeping it in the list, reset, or leaving it alone.
-- Right-click the menu bar icon for settings and to quit.
+- Click the Control Center icon. The apps show up as one more column on its left and close with it. (Apple lets other apps put only buttons and switches *inside* Control Center, no sliders, so they sit beside it.)
+- Drag a slider, or scroll over it. Click an app's icon to mute it.
+- Right-click an app for boost, output device, equalizer, keeping it in the list, reset, or leaving it alone, and for launching at login, settings and quitting.
+- Prefer a menu bar icon? Settings → Show Icon.
 
 ## Screen sharing
 

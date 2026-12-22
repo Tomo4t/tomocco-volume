@@ -11,36 +11,48 @@ final class PanelModel {
     var isOpen = false
     /// Where the menu bar icon sits above the panel. The panel grows out of this point.
     var anchor: UnitPoint = .top
+    /// Opened together with Control Center, as one more column of it.
+    var isBesideControlCenter = false
     /// Tallest the panel may get on this screen.
     var maxHeight: CGFloat = 700
 }
 
 struct MixerPanelView: View {
-    static let width: CGFloat = 308
+    static let width = ControlCenterWatcher.columnWidth
     static let margin: CGFloat = 18
 
     let model: PanelModel
     let audioEngine: AudioEngine
+    let onOpenSettings: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var closedScale: CGFloat { reduceMotion ? 1 : model.isBesideControlCenter ? 0.92 : 0.35 }
 
     var body: some View {
         VStack(spacing: 0) {
             GlassGroup(spacing: 6) {
-                VStack(spacing: 10) {
-                    SoundTile(audioEngine: audioEngine)
-                    AppsTile(audioEngine: audioEngine, maxHeight: model.maxHeight - 130)
+                VStack(spacing: ControlCenterWatcher.columnGap) {
+                    // Control Center already has the Mac's own volume.
+                    if !model.isBesideControlCenter {
+                        SoundTile(audioEngine: audioEngine)
+                    }
+                    AppTiles(
+                        audioEngine: audioEngine,
+                        maxHeight: model.maxHeight - (model.isBesideControlCenter ? 0 : 76),
+                        onOpenSettings: onOpenSettings
+                    )
                 }
             }
             .frame(width: Self.width)
             .padding(.horizontal, Self.margin)
-            .scaleEffect(model.isOpen || reduceMotion ? 1 : 0.35, anchor: model.anchor)
+            .scaleEffect(model.isOpen ? 1 : closedScale, anchor: model.anchor)
             .opacity(model.isOpen ? 1 : 0)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(
-            model.isOpen ? .spring(response: 0.4, dampingFraction: 0.8) : .easeIn(duration: PanelController.closeDuration),
+            model.isOpen ? .spring(response: 0.36, dampingFraction: 0.82) : .easeIn(duration: PanelController.closeDuration),
             value: model.isOpen
         )
     }
@@ -55,85 +67,71 @@ private struct SoundTile: View {
 
     var body: some View {
         let id = monitor.defaultDeviceID
-        let device = audioEngine.outputDevices.first { $0.id == id }
         let tier = monitor.outputVolumeBackend(for: id)
         let volume = VolumeMapping.sliderFraction(forSystemGain: monitor.volumes[id] ?? 0, tier: tier)
         let isMuted = monitor.muteStates[id] ?? false
 
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Sound").font(.system(size: 13, weight: .semibold))
-            if let device {
-                MixerRow(
-                    title: device.name,
-                    volume: volume,
-                    isMuted: isMuted,
-                    onVolumeChange: { fraction in
-                        if isMuted && fraction > 0.001 { monitor.setMute(for: id, to: false) }
-                        monitor.setVolume(for: id, to: VolumeMapping.systemGain(forSliderFraction: fraction, tier: tier))
-                    },
-                    onToggleMute: { monitor.setMute(for: id, to: !isMuted) },
-                    icon: { SpeakerIcon(volume: volume, isMuted: isMuted) }
-                )
-                .contextMenu {
-                    Section("Play sound through") {
-                        ForEach(audioEngine.prioritySortedOutputDevices) { output in
-                            Toggle(output.name, isOn: Binding(
-                                get: { output.id == id },
-                                set: { _ in _ = audioEngine.setDefaultOutputDevice(output.id) }
-                            ))
-                        }
+        if let device = audioEngine.outputDevices.first(where: { $0.id == id }) {
+            MixerTile(
+                title: device.name,
+                volume: volume,
+                isMuted: isMuted,
+                onVolumeChange: { fraction in
+                    if isMuted && fraction > 0.001 { monitor.setMute(for: id, to: false) }
+                    monitor.setVolume(for: id, to: VolumeMapping.systemGain(forSliderFraction: fraction, tier: tier))
+                },
+                onToggleMute: { monitor.setMute(for: id, to: !isMuted) },
+                icon: { SpeakerIcon(volume: volume, isMuted: isMuted) }
+            )
+            .contextMenu {
+                Section("Play sound through") {
+                    ForEach(audioEngine.prioritySortedOutputDevices) { output in
+                        Toggle(output.name, isOn: Binding(
+                            get: { output.id == id },
+                            set: { _ in _ = audioEngine.setDefaultOutputDevice(output.id) }
+                        ))
                     }
                 }
-            } else {
-                PanelMessage(symbol: "speaker.slash", text: "No sound output found")
             }
+        } else {
+            PanelMessage(symbol: "speaker.slash", text: "No sound output found").panelTile()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassTile()
     }
 }
 
 // MARK: - Apps
 
-private struct AppsTile: View {
+private struct AppTiles: View {
     let audioEngine: AudioEngine
     let maxHeight: CGFloat
+    let onOpenSettings: () -> Void
 
-    private static let rowHeight: CGFloat = 50
+    private static let pitch: CGFloat = 64 + ControlCenterWatcher.columnGap
 
     var body: some View {
         let apps = audioEngine.displayableApps
         let isAllowed = audioEngine.permission.status == .authorized
-        let visibleRows = max(3, Int((maxHeight - 50) / Self.rowHeight))
+        let fitting = max(2, Int(maxHeight / Self.pitch))
 
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Apps").font(.system(size: 13, weight: .semibold))
+        Group {
             if !isAllowed {
                 PermissionMessage(permission: audioEngine.permission)
+                    .panelTile()
+                    .contextMenu { GeneralMenu(audioEngine: audioEngine, onOpenSettings: onOpenSettings) }
             } else if apps.isEmpty {
                 PanelMessage(symbol: "music.note", text: "Apps show up here when they play sound")
-            } else if apps.count > visibleRows {
+                    .panelTile()
+                    .contextMenu { GeneralMenu(audioEngine: audioEngine, onOpenSettings: onOpenSettings) }
+            } else if apps.count > fitting {
                 ScrollView {
-                    rows(apps)
+                    tiles(apps)
                 }
                 .scrollIndicators(.never)
-                .frame(height: CGFloat(visibleRows) * Self.rowHeight + Self.rowHeight / 2)
+                .frame(height: CGFloat(fitting) * Self.pitch - Self.pitch / 3)
             } else {
-                rows(apps)
-            }
-            if isAllowed && showsSharing(apps) {
-                SharingSwitch(audioEngine: audioEngine)
-                    .transition(.opacity)
+                tiles(apps)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassTile()
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showsSharing(apps))
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: apps.map(\.id))
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: isAllowed)
@@ -147,18 +145,23 @@ private struct AppsTile: View {
         }
     }
 
-    private func rows(_ apps: [DisplayableApp]) -> some View {
-        VStack(spacing: 0) {
+    private func tiles(_ apps: [DisplayableApp]) -> some View {
+        VStack(spacing: ControlCenterWatcher.columnGap) {
             ForEach(apps) { item in
                 Group {
                     switch item {
                     case .active(let app):
-                        ActiveAppRow(app: app, audioEngine: audioEngine)
+                        ActiveAppRow(app: app, audioEngine: audioEngine, onOpenSettings: onOpenSettings)
                     case .pinnedInactive(let info):
-                        IdleAppRow(info: info, audioEngine: audioEngine)
+                        IdleAppRow(info: info, audioEngine: audioEngine, onOpenSettings: onOpenSettings)
                     }
                 }
                 .transition(.opacity)
+            }
+            if showsSharing(apps) {
+                SharingSwitch(audioEngine: audioEngine)
+                    .panelTile()
+                    .transition(.opacity)
             }
         }
     }
@@ -167,11 +170,12 @@ private struct AppsTile: View {
 private struct ActiveAppRow: View {
     let app: AudioApp
     let audioEngine: AudioEngine
+    let onOpenSettings: () -> Void
 
     var body: some View {
         let isMuted = audioEngine.getMute(for: app)
         let isEchoing = CallApps.contains(app.bundleID) && audioEngine.isDoubledInScreenShare(app)
-        MixerRow(
+        MixerTile(
             title: app.name,
             volume: VolumeMapping.gainToSlider(audioEngine.getVolume(for: app)),
             isMuted: isMuted,
@@ -183,7 +187,11 @@ private struct ActiveAppRow: View {
             onToggleMute: { audioEngine.setMute(for: app, to: !isMuted) },
             icon: { AppIcon(key: app.persistenceIdentifier, pid: app.id, bundleID: app.bundleID, isMuted: isMuted) }
         )
-        .contextMenu { AppMenu(app: app, audioEngine: audioEngine) }
+        .contextMenu {
+            AppMenu(app: app, audioEngine: audioEngine)
+            Divider()
+            GeneralMenu(audioEngine: audioEngine, onOpenSettings: onOpenSettings)
+        }
     }
 }
 
@@ -195,13 +203,12 @@ private struct SharingSwitch: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Divider().padding(.bottom, 6)
             Toggle(isOn: Binding(
                 get: { audioEngine.settingsManager.appSettings.fullVolumeWhileSharing },
                 set: { audioEngine.setFullVolumeWhileSharing($0) }
             )) {
                 Text("Full volume while sharing")
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .semibold))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
@@ -220,11 +227,12 @@ private struct SharingSwitch: View {
 private struct IdleAppRow: View {
     let info: PinnedAppInfo
     let audioEngine: AudioEngine
+    let onOpenSettings: () -> Void
 
     var body: some View {
         let id = info.persistenceIdentifier
         let isMuted = audioEngine.getMuteForInactive(identifier: id)
-        MixerRow(
+        MixerTile(
             title: info.displayName,
             volume: VolumeMapping.gainToSlider(audioEngine.getVolumeForInactive(identifier: id)),
             isMuted: isMuted,
@@ -238,6 +246,8 @@ private struct IdleAppRow: View {
         .opacity(0.6)
         .contextMenu {
             Button("Remove from List") { audioEngine.unpinApp(id) }
+            Divider()
+            GeneralMenu(audioEngine: audioEngine, onOpenSettings: onOpenSettings)
         }
     }
 }
@@ -311,6 +321,34 @@ private struct AppMenu: View {
     }
 }
 
+/// What the menu bar icon would offer, for when it is hidden.
+private struct GeneralMenu: View {
+    let audioEngine: AudioEngine
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        let ignored = audioEngine.settingsManager.getIgnoredAppInfo()
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+        if !ignored.isEmpty {
+            Menu("Control Again") {
+                ForEach(ignored, id: \.persistenceIdentifier) { info in
+                    Button(info.displayName) { audioEngine.unignoreApp(info.persistenceIdentifier) }
+                }
+            }
+        }
+        Toggle("Launch at Login", isOn: Binding(
+            get: { audioEngine.settingsManager.appSettings.launchAtLogin },
+            set: { isOn in
+                var appSettings = audioEngine.settingsManager.appSettings
+                appSettings.launchAtLogin = isOn
+                audioEngine.settingsManager.updateAppSettings(appSettings)
+            }
+        ))
+        Button("\(PanelController.appName) Settings…", action: onOpenSettings)
+        Button("Quit \(PanelController.appName)") { NSApp.terminate(nil) }
+    }
+}
+
 // MARK: - Messages
 
 private struct PanelMessage: View {
@@ -320,14 +358,13 @@ private struct PanelMessage: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 16))
-                .frame(width: 34, height: 34)
+                .font(.system(size: 15))
+                .frame(width: 22, height: 22)
             Text(text)
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.secondary)
-        .padding(.vertical, 5)
     }
 }
 
@@ -348,7 +385,6 @@ private struct PermissionMessage: View {
                 }
             }
         }
-        .padding(.vertical, 5)
     }
 
     private func openPrivacySettings() {
