@@ -41,12 +41,12 @@ let margin = NSEdgeInsets(top: 12, left: 90, bottom: 90, right: 12)
 struct Tile: View {
     let title: String, value: CGFloat
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4.5) {
             HStack { Text(title).font(.system(size: 13, weight: .semibold)); Spacer(); Text("\(Int(value * 100))%").font(.system(size: 12)).foregroundStyle(.secondary) }
             HStack(spacing: 9) { Image(systemName: "speaker.wave.3.fill").font(.system(size: 13)).frame(width: 22, height: 22)
                 Capsule().fill(.white.opacity(0.22)).frame(height: 4).overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 229 * value, height: 4) } }
         }
-        .padding(.horizontal, 16).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).glassTile()
+        .padding(.horizontal, 16).padding(.top, 7.5).padding(.bottom, 9).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).glassTile()
     }
 }
 struct Column: View {
@@ -56,7 +56,7 @@ struct Column: View {
             .padding(EdgeInsets(top: margin.top, leading: margin.left, bottom: margin.bottom, trailing: margin.right))
             .background { ControlCenterBackdrop(fade: margin) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .environment(\.colorScheme, .dark)
+            .controlCenterColors()
     }
 }
 let panel = GlassPanel()

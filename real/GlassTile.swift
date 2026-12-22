@@ -9,7 +9,11 @@ struct GlassTile: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
-            content.background(ControlCenterGlass(cornerRadius: cornerRadius))
+            content.background {
+                ControlCenterGlass(cornerRadius: cornerRadius)
+                    // The preset's own edge is dimmer than on the real tiles.
+                    .overlay { shape.strokeBorder(.white.opacity(0.4), lineWidth: 0.75) }
+            }
         } else {
             content
                 .background(VisualEffectBackground(material: .hudWindow).clipShape(shape))
@@ -20,6 +24,17 @@ struct GlassTile: ViewModifier {
 }
 
 extension View {
+    /// White on glass, in light mode too, in the two strengths Control Center uses for text.
+    @ViewBuilder
+    func controlCenterColors() -> some View {
+        if #available(macOS 26.0, *) {
+            foregroundStyle(Color.white, Color.white.opacity(0.75))
+                .environment(\.colorScheme, .dark)
+        } else {
+            self
+        }
+    }
+
     func glassTile(cornerRadius: CGFloat = 26) -> some View {
         modifier(GlassTile(cornerRadius: cornerRadius))
     }
