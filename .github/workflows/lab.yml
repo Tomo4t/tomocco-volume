@@ -31,8 +31,10 @@ jobs:
           killall cfprefsd; killall universalaccessd; killall ControlCenter; killall Dock; killall SystemUIServer; sleep 8
           sleep 5
           swiftc grid.swift -o grid
+          ./grid alone > /dev/null 2>&1 & G=$!
+          sleep 6; ./click 1733 15; sleep 4; screencapture -x 1-apple.png; ./click 700 700; sleep 2; kill $G
           ./grid > glass.txt 2>&1 & G=$!
-          sleep 8; ./click 1733 15; sleep 4; screencapture -x 1-light.png
+          sleep 9; ./click 1733 15; sleep 4; screencapture -x 2-mine.png
           kill $G; cat glass.txt
       - if: always()
         run: |

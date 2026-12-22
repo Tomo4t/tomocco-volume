@@ -36,8 +36,6 @@ func call(_ o: NSObject, _ name: String, _ v: Int) {
     unsafeBitCast(o.method(for: s), to: F.self)(o, s, v)
 }
 final class Flipped: NSView { override var isFlipped: Bool { true } }
-struct T { var v = 8; var dark = true; var set: [(String, Int)] = [] }
-let tweaks: [[(String, Int)]] = [[], [("subduedState", 0)], [("subduedState", 1)], [("subduedState", 2)], [("interactionState", 1)], [("interactionState", 2)], [("contentLensing", 1)], [("contentLensing", 2)], [("scrimState", 1)], [("scrimState", 2)], [("adaptiveAppearance", 0)], [("adaptiveAppearance", 1)], [("adaptiveAppearance", 2)]]
 // Tells its views that it is the active window, without taking the keyboard.
 final class ActivePanel: NSPanel {
     override var isKeyWindow: Bool { true }
@@ -48,46 +46,57 @@ final class ActivePanel: NSPanel {
     @objc func _hasKeyAppearance() -> Bool { true }
     @objc func _hasMainAppearance() -> Bool { true }
 }
-let columns: [[T]] = [
-    tweaks.map { T(v: 8, dark: true, set: $0) },
-    (0..<13).map { T(v: $0) },
-    (13..<24).map { T(v: $0) },
-    (0..<13).map { T(v: $0, dark: false) },
-    (0..<13).map { T(v: $0) },
-]
+func layers(_ l: CALayer) -> [CALayer] { [l] + (l.sublayers ?? []).flatMap(layers) }
+func tune(_ g: NSView, white: Double, black: Double, sat: Double, blur: Double?) {
+    guard let b = layers(g.layer!).first(where: { String(describing: type(of: $0)) == "CABackdropLayer" }) else { print("no backdrop"); return }
+    let p = "filters.glassBackground."
+    b.setValue(white, forKeyPath: p + "inputFaceColorMatrixWhite"); b.setValue(black, forKeyPath: p + "inputFaceColorMatrixBlack")
+    b.setValue(sat, forKeyPath: p + "inputFaceColorMatrixSaturation"); b.setValue(CGColor(red: 1, green: 1, blue: 1, alpha: 0), forKeyPath: p + "inputFaceColorMatrixFillColor")
+    if let blur { b.setValue(blur, forKeyPath: p + "inputBlurRadius") }
+}
+func describe(_ g: NSView, _ title: String) {
+    let b = layers(g.layer!).first { String(describing: type(of: $0)) == "CABackdropLayer" }!
+    let f = (b.filters as! [NSObject])[0]
+    print("====", title, ["White", "Black", "Saturation", "FillColor"].map { "\($0)=\(String(describing: f.value(forKey: "inputFaceColorMatrix" + $0)).suffix(28))" }, "blur", f.value(forKey: "inputBlurRadius")!, "scale", b.value(forKey: "scale")!)
+}
+final class RawBlur: NSView {
+    override func makeBackingLayer() -> CALayer { (NSClassFromString("CABackdropLayer") as! CALayer.Type).init() }
+    init(_ radius: Double) {
+        super.init(frame: .zero); wantsLayer = true
+        layer!.setValue(true, forKey: "windowServerAware")
+        let F = NSClassFromString("CAFilter") as! NSObject.Type
+        let f = F.perform(NSSelectorFromString("filterWithName:"), with: "gaussianBlur")!.takeUnretainedValue() as! NSObject
+        f.setValue(radius, forKey: "inputRadius"); f.setValue(true, forKey: "inputNormalizeEdges")
+        layer!.filters = [f]
+        let shade = CALayer(); shade.backgroundColor = CGColor(gray: 0, alpha: 0.1); shade.frame = CGRect(x: 0, y: 0, width: 400, height: 2000); layer!.addSublayer(shade)
+    }
+    required init?(coder: NSCoder) { nil }
+}
+typealias V = (adaptive: Int, tuned: Bool, blur: Double?, white: Double, black: Double, sat: Double)
+let rows: [V] = [(1, false, nil, 0, 0, 0), (1, true, nil, 0.8, 0.118, 1.9), (2, true, nil, 0.8, 0.118, 1.9), (0, true, nil, 0.8, 0.118, 1.9), (2, true, 2, 0.8, 0.118, 1.9), (2, true, 3, 0.8, 0.118, 1.9), (2, true, 4, 0.8, 0.118, 1.9), (2, true, 6, 0.8, 0.118, 1.9), (2, false, nil, 0, 0, 0), (0, false, nil, 0, 0, 0), (1, true, nil, 0.8, 0.118, 1.5)]
+let blurs: [Double?] = [nil, 2, 4, 6, 9]
+if CommandLine.arguments.count == 1 {
 var keep: [NSPanel] = []
-for (i, col) in columns.enumerated() {
+for (i, blur) in blurs.enumerated() {
     let x = 1310 - 304 * CGFloat(i)
-    let P = i == 4 ? NSPanel.self : ActivePanel.self
-    let p = P.init(contentRect: NSRect(x: x - 5, y: 0, width: 302, height: H - 37), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let p = ActivePanel(contentRect: NSRect(x: x - 5, y: 0, width: 302, height: H - 37), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     p.level = .popUpMenu; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.hidesOnDeactivate = false
     let root = Flipped(frame: NSRect(x: 0, y: 0, width: 302, height: H - 37)); root.wantsLayer = true
-    for (j, t) in col.enumerated() {
+    if let blur { let v = RawBlur(blur); v.frame = NSRect(x: 0, y: 0, width: 302, height: 900); root.addSubview(v) }
+    for (j, _) in rows.enumerated() {
         let g = NSGlassEffectView(frame: NSRect(x: 5, y: 5 + 76 * CGFloat(j), width: 292, height: 64))
-        g.cornerRadius = 26; call(g, "variant", t.v); g.appearance = NSAppearance(named: t.dark ? .darkAqua : .aqua)
-        g.contentView = NSView()
-        t.set.forEach { call(g, $0.0, $0.1) }
+        g.cornerRadius = 26; call(g, "variant", 8); g.appearance = NSAppearance(named: .darkAqua)
+        g.contentView = NSView(); call(g, "adaptiveAppearance", rows[j].adaptive)
         root.addSubview(g)
     }
     p.contentView = root; p.orderFrontRegardless(); keep.append(p)
 }
-DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-    func describe(_ g: NSView, _ title: String) {
-        print("====", title)
-        func walk(_ l: CALayer, _ path: String) {
-            let here = path + "/" + String(describing: type(of: l))
-            print(here, "op", l.opacity, "hidden", l.isHidden)
-            for x in (l.filters as? [NSObject]) ?? [] {
-                for k in (x.perform(NSSelectorFromString("inputKeys"))?.takeUnretainedValue() as? [String]) ?? [] { if let v = x.value(forKey: k) { print(here, x.value(forKey: "name") ?? "", k, v) } }
-            }
-            for k in ["scale", "effect", "zoom", "marginWidth"] where l.responds(to: NSSelectorFromString(k)) { print(here, k, l.value(forKey: k) ?? "nil") }
-            l.sublayers?.forEach { walk($0, here) }
-        }
-        walk(g.layer!, "")
-    }
-    describe(keep[1].contentView!.subviews[8], "8 active")
-    describe(keep[4].contentView!.subviews[8], "8 plain")
-    describe(keep[1].contentView!.subviews[1], "1 active")
+DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+    for p in keep { for (g, r) in zip(p.contentView!.subviews.filter { $0 is NSGlassEffectView }, rows) where r.tuned { tune(g, white: r.white, black: r.black, sat: r.sat, blur: r.blur) } }
+}
+DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+    for (j, g) in keep[1].contentView!.subviews.filter({ $0 is NSGlassEffectView }).enumerated() { describe(g, "row \(j)") }
+}
 }
 DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
 app.run()
