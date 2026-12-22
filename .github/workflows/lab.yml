@@ -47,6 +47,7 @@ jobs:
           S="$HOME/Library/Application Support/Tomocco Volume"; mkdir -p "$S"
           open -n Tone.app --args tone 1000; sleep 3
           ./lab speaker "without the app"
+          set +e
           run() { pkill -x "Tomocco Volume"; sleep 2; echo "$1" > "$S/settings.json"; open "/Applications/Tomocco Volume.app"; sleep 8; }
           run '{"version":12,"appVolumes":{}}'
           screencapture -x launch.png || true
