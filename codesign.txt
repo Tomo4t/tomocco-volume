@@ -1,0 +1,13 @@
+--prepared:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+--prepared:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--validated:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--prepared:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--prepared:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--validated:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--prepared:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
+--validated:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
+--validated:/Users/runner/work/tomocco-volume/tomocco-volume/build/Build/Products/Release/Tomocco Volume.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+build/Build/Products/Release/Tomocco Volume.app: valid on disk
+build/Build/Products/Release/Tomocco Volume.app: satisfies its Designated Requirement
+Architectures in the fat file: build/Build/Products/Release/Tomocco Volume.app/Contents/MacOS/Tomocco Volume are: x86_64 arm64 
