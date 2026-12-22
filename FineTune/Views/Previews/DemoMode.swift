@@ -14,7 +14,6 @@ enum DemoMode {
 
     static let scene: Scene? = argument("--demo").map { Scene(rawValue: $0) ?? .plain }
     private static let isLight = argument("--look") == "light"
-    static let usesRegularGlass = argument("--glass") == "regular"
     private static var backdrop: NSWindow?
 
     private static func argument(_ name: String) -> String? {

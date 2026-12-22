@@ -248,4 +248,12 @@ struct UnchangedAppPassthroughTests {
         await it.engine.reviveDeadTaps()
         #expect(it.taps.made.count == 1)
     }
+
+    @Test("App icons load away from the main thread")
+    func iconLoads() async throws {
+        let image = try #require(await AppIconLoader.load("finder", pid: nil, bundleID: "com.apple.finder"))
+        #expect(image.size.width == 34)
+        #expect(AppIconLoader.cached("finder") != nil)
+        #expect(await AppIconLoader.load("nothing", pid: nil, bundleID: "com.example.not-installed") == nil)
+    }
 }

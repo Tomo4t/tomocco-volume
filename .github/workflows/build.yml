@@ -43,14 +43,14 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           APP="build/Build/Products/Debug/Tomocco Volume.app/Contents/MacOS/Tomocco Volume"
-          for shot in "plain dark clear" "plain light clear" "plain light regular" "sharing dark clear" "many dark clear" "permission dark clear"; do
+          for shot in "plain dark" "plain light" "sharing dark" "sharing light"; do
             set -- $shot
-            "$APP" --demo "$1" --look "$2" --glass "$3" > "out/$1-$2-$3.log" 2>&1 &
+            "$APP" --demo "$1" --look "$2" > "out/$1-$2.log" 2>&1 &
             PID=$!
             # The build server hands out app icons very slowly the first time.
-            [ "$shot" = "plain dark clear" ] && sleep 100
+            [ "$shot" = "plain dark" ] && sleep 60
             sleep 10
-            screencapture -x "out/$1-$2-$3.png" || true
+            screencapture -x "out/$1-$2.png" || true
             kill $PID || true
             sleep 1
           done
@@ -91,7 +91,7 @@ jobs:
           grep -nE "error:|warning: .*FineTune/Views/Panel|✘|failed|Test run" out/test.log | head -150 > pub/test-summary.txt || true
           grep -nE "error:|BUILD" out/release.log | head -80 > pub/release-summary.txt || true
           tail -60 out/test.log > pub/test-tail.txt || true
-          cp out/plain-dark.log pub/plain-dark.log.txt 2>/dev/null || true
+          tail -n 30 out/plain-*.log out/sharing-*.log > pub/demo-log.txt 2>/dev/null || true
           cd pub && git init -q -b ci-output-${{ matrix.os }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output-${{ matrix.os }}

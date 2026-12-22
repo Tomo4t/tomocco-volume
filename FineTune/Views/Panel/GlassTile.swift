@@ -6,14 +6,13 @@ import SwiftUI
 struct GlassTile: ViewModifier {
     var cornerRadius: CGFloat = 26
 
+    @Environment(\.colorScheme) private var colorScheme
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
-            #if DEBUG
-            content.glassEffect(DemoMode.usesRegularGlass ? .regular : .clear, in: shape)
-            #else
-            content.glassEffect(.clear, in: shape)
-            #endif
+            // Clear glass turns grey and muddy in light mode.
+            content.glassEffect(colorScheme == .dark ? .clear : .regular, in: shape)
         } else {
             content
                 .background(VisualEffectBackground(material: .hudWindow).clipShape(shape))
