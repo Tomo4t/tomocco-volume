@@ -47,6 +47,11 @@ final class AudioEngine {
     private var lastAutoSwitchOverrideTime: Date?
     private var pendingCleanup: [pid_t: Task<Void, Never>] = [:]  // Grace period for stale tap cleanup
     @ObservationIgnored
+    private var deadTapWatch: Task<Void, Never>?
+    /// How often a silent tap has been rebuilt, and when the next try is due.
+    @ObservationIgnored
+    private var revivals: [pid_t: (tries: Int, next: Date)] = [:]
+    @ObservationIgnored
     private var releaseTasks: [pid_t: Task<Void, Never>] = [:]  // Delayed hand-back of unchanged apps to macOS
     private var staleCleanupTask: Task<Void, Never>?  // Debounced cleanup scheduling
     private var healthMonitorTask: Task<Void, Never>?  // Periodic tap health monitor
@@ -283,6 +288,7 @@ final class AudioEngine {
                 self.deviceVolumeMonitor.start()
 
                 self.applyPersistedSettings()
+                self.startDeadTapWatch()
                 self.registerNewDevicesInPriority()
                 // Seed the confirmed default from whatever macOS has at startup
                 self.lastConfirmedDefaultUID = self.deviceVolumeMonitor.defaultDeviceUID
@@ -360,6 +366,8 @@ final class AudioEngine {
         }
 
         processMonitor.onScreenSoundCaptureChanged = { [weak self] in
+            // This is the moment taps tend to die, so do not wait out an earlier back-off.
+            self?.revivals.removeAll()
             self?.updateAllTaps()
         }
 
@@ -2043,8 +2051,45 @@ final class AudioEngine {
         }
     }
 
+    // MARK: - Dead Taps
+
+    /// macOS 26 sometimes stops feeding a tap: callbacks keep coming but carry only zeros, for
+    /// good, while the app itself plays on and stays muted at the speakers. Seen when a screen
+    /// share starts. A rebuilt tap works again.
+    private func startDeadTapWatch() {
+        guard deadTapWatch == nil else { return }
+        deadTapWatch = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                if !self.taps.isEmpty { await self.reviveDeadTaps() }
+            }
+        }
+    }
+
+    /// Rebuilds taps that deliver only zeros. An app that really is silent looks the same, which
+    /// is harmless because rebuilding during silence cannot be heard, but the tries are spaced out
+    /// further each time so it does not go on needlessly.
+    func reviveDeadTaps(now: Date = Date()) async {
+        revivals = revivals.filter { taps[$0.key] != nil }
+        for (pid, tap) in taps where !tap.isMuted && !tap.isDeviceMuted {
+            guard let silence = tap.silence, processMonitor.activeApps.contains(where: { $0.id == pid }) else { continue }
+            if silence.hasHeardSound && silence.seconds < 1.5 {
+                revivals[pid] = nil
+                continue
+            }
+            let tries = revivals[pid]?.tries ?? 0
+            guard silence.seconds >= 1.5, now >= revivals[pid]?.next ?? .distantPast else { continue }
+            revivals[pid] = (tries + 1, now.addingTimeInterval(min(60, 3 * pow(2, Double(tries)))))
+            logger.info("Tap for PID \(pid) delivers only silence, rebuilding (try \(tries + 1))")
+            await recreateTap(for: pid)
+        }
+    }
+
     private func stopHealthMonitor() {
         healthMonitorTask?.cancel()
+        deadTapWatch?.cancel()
+        deadTapWatch = nil
         healthMonitorTask = nil
     }
 

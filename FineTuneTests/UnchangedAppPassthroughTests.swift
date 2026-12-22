@@ -205,4 +205,47 @@ struct UnchangedAppPassthroughTests {
         let tap = try #require(discord.taps.made.last)
         #expect(abs(tap.volume - 0.5) < 1e-6)
     }
+
+    @Test("A tap that only delivers zeros is rebuilt, with growing pauses, until sound is back")
+    func deadTapIsRebuilt() async throws {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.setVolume(for: it.app, to: 0.25)
+        let start = Date()
+
+        it.taps.made.last?.silence = TapSilence(seconds: 0.4, hasHeardSound: true)
+        await it.engine.reviveDeadTaps(now: start)
+        #expect(it.taps.made.count == 1, "playing normally")
+
+        it.taps.made.last?.silence = TapSilence(seconds: 2, hasHeardSound: true)
+        await it.engine.reviveDeadTaps(now: start)
+        #expect(it.taps.made.count == 2, "went dead")
+        #expect(abs((it.taps.made.last?.volume ?? 0) - 0.25) < 1e-6)
+
+        it.taps.made.last?.silence = TapSilence(seconds: 2, hasHeardSound: false)
+        await it.engine.reviveDeadTaps(now: start.addingTimeInterval(2))
+        #expect(it.taps.made.count == 2, "too soon to try again")
+        await it.engine.reviveDeadTaps(now: start.addingTimeInterval(4))
+        #expect(it.taps.made.count == 3)
+
+        it.taps.made.last?.silence = TapSilence(seconds: 5, hasHeardSound: false)
+        await it.engine.reviveDeadTaps(now: start.addingTimeInterval(8))
+        #expect(it.taps.made.count == 3, "the pause has doubled")
+
+        it.taps.made.last?.silence = TapSilence(seconds: 0.1, hasHeardSound: true)
+        await it.engine.reviveDeadTaps(now: start.addingTimeInterval(9))
+        it.taps.made.last?.silence = TapSilence(seconds: 2, hasHeardSound: true)
+        await it.engine.reviveDeadTaps(now: start.addingTimeInterval(11))
+        #expect(it.taps.made.count == 4, "sound came back in between, so no waiting")
+    }
+
+    @Test("A muted app is left alone, its silence is wanted")
+    func mutedTapIsNotRebuilt() async {
+        let it = makeEngine(bundleID: "com.spotify.client")
+        it.engine.applyPersistedSettings()
+        it.engine.setMute(for: it.app, to: true)
+        it.taps.made.last?.silence = TapSilence(seconds: 30, hasHeardSound: false)
+        await it.engine.reviveDeadTaps()
+        #expect(it.taps.made.count == 1)
+    }
 }

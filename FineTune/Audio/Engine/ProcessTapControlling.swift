@@ -1,3 +1,10 @@
+/// How long a tap has delivered nothing but exact zeros.
+struct TapSilence {
+    var seconds: Double
+    /// Whether anything was heard since the tap was built.
+    var hasHeardSound: Bool
+}
+
 /// Abstraction over process tap controllers for testability.
 ///
 /// **Threading:** The protocol surface is `@MainActor` — AudioEngine and tests
@@ -28,6 +35,8 @@ protocol ProcessTapControlling: AnyObject, Sendable {
     func updateDevices(to newDeviceUIDs: [String], preferredTapSourceDeviceUID: String?, sourceDeviceDead: Bool) async throws
     func hasRecentAudioCallback(within seconds: Double) -> Bool
     func isHealthCheckEligible(minActiveSeconds: Double) -> Bool
+    /// Nil when it cannot be judged, for example because no callbacks are arriving.
+    var silence: TapSilence? { get }
 
     var tapSourceDeviceUID: String? { get }
     func refreshTapSource(_ preferredDeviceUID: String?) async throws
@@ -55,6 +64,8 @@ extension ProcessTapControlling {
     func invalidateAsync() async {
         invalidate()
     }
+
+    var silence: TapSilence? { nil }
 
     func refreshTapSource(_ preferredDeviceUID: String?) async throws {
         // Default no-op for mocks that don't override

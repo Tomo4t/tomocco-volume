@@ -76,6 +76,8 @@ final class ProcessTapController: ProcessTapControlling {
     private nonisolated(unsafe) var _activationHostTime: UInt64 = 0
     /// Set once any audio callback has rendered at least one buffer.
     private nonisolated(unsafe) var _hasRenderedAudio: Bool = false
+    /// Host time of the last callback whose tap input was anything but exact zeros (0 = never).
+    private nonisolated(unsafe) var _lastSoundHostTime: UInt64 = 0
 
     /// Callback role identification — RT-safe via atomic UInt32 reads.
     /// Each IO proc closure captures an immutable callbackID at creation.
@@ -175,6 +177,17 @@ final class ProcessTapController: ProcessTapControlling {
         let now = mach_absolute_time()
         let deltaNanos = Double(now &- last) * Self.hostTimeNanosScale
         return deltaNanos <= (seconds * 1_000_000_000.0)
+    }
+
+    var silence: TapSilence? {
+        // No callbacks means there is nothing to judge.
+        guard _activationHostTime != 0, hasRecentAudioCallback(within: 1.0) else { return nil }
+        let heard = _lastSoundHostTime
+        let hasHeardSound = heard >= _activationHostTime
+        let since = hasHeardSound ? heard : _activationHostTime
+        let now = mach_absolute_time()
+        let seconds = now > since ? Double(now - since) * Self.hostTimeNanosScale / 1_000_000_000.0 : 0
+        return TapSilence(seconds: seconds, hasHeardSound: hasHeardSound)
     }
 
     /// Health checks should only run after activation has settled and at least one callback occurred.
@@ -1526,6 +1539,9 @@ final class ProcessTapController: ProcessTapControlling {
 
         // Track peak level for VU meter
         var maxPeak: Float = 0.0
+        // Peak of the last buffer alone. The tap comes after the device's own inputs, and a
+        // headset's microphone must not make a dead tap look alive.
+        var tapPeak: Float = 0.0
         var totalSamplesThisBuffer: Int = 0
         for inputBuffer in inputBuffers {
             guard let inputData = inputBuffer.mData else { continue }
@@ -1535,11 +1551,15 @@ final class ProcessTapController: ProcessTapControlling {
             if totalSamplesThisBuffer == 0 {
                 totalSamplesThisBuffer = sampleCount / channels
             }
+            var bufferPeak: Float = 0.0
             for i in stride(from: 0, to: sampleCount, by: channels) {
                 let absSample = abs(inputSamples[i])
-                if absSample > maxPeak { maxPeak = absSample }
+                if absSample > bufferPeak { bufferPeak = absSample }
             }
+            if bufferPeak > maxPeak { maxPeak = bufferPeak }
+            tapPeak = bufferPeak
         }
+        if tapPeak > 0 { _lastSoundHostTime = _lastRenderHostTime }
         let rawPeak = min(maxPeak, 1.0)
 
         if isPrimary {

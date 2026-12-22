@@ -100,6 +100,7 @@ final class RecordingProcessTapController: ProcessTapControlling {
         currentDeviceUIDs = newDeviceUIDs
     }
 
+    var silence: TapSilence?
     func hasRecentAudioCallback(within seconds: Double) -> Bool { false }
     func isHealthCheckEligible(minActiveSeconds: Double) -> Bool { false }
 
